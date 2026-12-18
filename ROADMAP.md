@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phase 1C verified.** SIM supports limit orders, owner cancellations and protected market buys and market sells. Target V1 date is 23 December 2026. All values are simulated.
+**Phase 1D verified. Stopped before Phase 2.** SIM supports limits, owner cancellations, budgeted market buys and market sells. Target V1 date is 23 December 2026. All values are simulated.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -106,7 +106,7 @@ python3 tests/verify.py
 
 **Financial checks deferred.** Quantity accounting here means original lots = filled + live + expired for each accepted order. There are no accounts, reserves, balance transfers or inventory records yet. Cash and inventory conservation tests belong to Phase 2.
 
-## Next demonstrations, separately reviewable
+## Milestone gates after 1A
 
 Each milestone requires its own tests and a matching extension of the Python oracle where trading behavior changes. Keep prior traces passing.
 
@@ -114,7 +114,7 @@ Each milestone requires its own tests and a matching extension of the Python ora
 |---|---|---|
 | [x] | 1B · Cancel | Three sells of 2 at 100 from traders 1, 2, 3. Trader 9 cancelling #2 gives NotOwner. Trader 2 cancels #2 for 2. Repeat gives UnknownOrder. A fourth trader buying 3 takes 2 from #1 then 1 from #3. Cancelling filled #1 fails. Trader 3 cancels the last unit and the level disappears. |
 | [x] | 1C · Market | Empty market sell of 3 expires 3 with NoLiquidity. Against bids 2 at 101 and 1 at 100, sell 5 trades 2 then 1 and expires 2. Reproduce both budget examples in LEARNING.md and reject a zero budget. Verify market self-cross expiry. |
-| [ ] | 1D · Generated comparisons | Run 10 fixed seeds × 100 commands. Save the first divergence with its shortest failing input prefix. Compare complete outcomes, queues and invariants after every command. |
+| [x] | 1D · Generated comparisons | Run 100 fixed seeds × 1,000 commands. Save the first divergence with its shortest failing input prefix. Compare complete outcomes, queues and invariants after every command. |
 | [ ] | 2A · Holds | With ₹100 and no holdings, a buy for 2 at 1000 ticks reserves ₹100. Another buy for 1 at 1 tick and a sell for 1 both fail for insufficient available assets. Cancel the first bid and restore ₹100. |
 | [ ] | 2B · Settlement | A funded seller offers 1 at 1900 ticks. Buyer with ₹200 bids for 2 at 2000. Buyer ends with 1 unit, ₹100 held and ₹5 available after spending ₹95. Cancel to free all ₹105. Reconcile both parties and test budget releases. |
 | [ ] | 3A · Replay | Capture initial state and command history. Replay 100 seeds × 1,000 commands, comparing exact ordered results and canonical state with Python. Verify duplicate request handling once explicit request IDs are introduced. |
@@ -129,3 +129,31 @@ After these gates, plan multi-instrument support, recovery, the network gateway 
 ### Phase 1C verification
 
 [Market fixtures](tests/market.txt) C1–C8 cover empty depth, multi-level sweeps, exact and insufficient budgets, both self-cross directions, precedence, invalid commands and maximum-width numbers. All 24 Rust tests passed per profile and all five Python groups passed. Budget checks use paise. No Phase 2 balances are involved.
+
+### Phase 1D verification · 18 December 2026
+
+Run from the repository root with the existing Rust environment and Python 3.9.6. No additional packages are required.
+
+```sh
+source "$HOME/.cargo/env"
+cargo test --offline --locked
+cargo test --offline --locked --release
+python3 tests/verify.py
+python3 tests/generated.py
+```
+
+- Rust passed 26 tests per profile. The six Python groups passed. [D1 and D2](tests/regression.txt) cover level reuse after a partial fill and cancellation, stale IDs and a one-paise shortfall at maximum size and price.
+- Seeds 0–99 produced 100,000 commands in 100 fresh sessions. Each stream ran twice in each profile. All four Rust outputs matched the Python reference byte for byte. The shared output passed a separate invariant audit at each command. Zero discrepancies.
+- Input SHA-256 for concatenated scenarios in seed order was `fe92a502425bdc89f37d9561814e989be9db3896bd90800bec1d74e4d2fe65dd`.
+- An isolated fault injection into a test transcript at command 2 confirmed that the failure recorder saved exactly the two-command prefix. This check used a temporary directory.
+
+| Per-command disposition | Count |
+|---|---:|
+| Rested | 39,349 |
+| Filled | 17,862 |
+| Cancelled | 6,067 |
+| Expired | 18,028 |
+| Rejected | 18,694 |
+| Total | 100,000 |
+
+The scenarios generated 44,944 trades. Expiries comprised 8,406 NoLiquidity, 5,182 Budget and 4,440 SelfTrade. Counts are per input stream, excluding repeat executions. These tests cover order quantities and budget ceilings. Financial conservation and account settlement remain deferred.

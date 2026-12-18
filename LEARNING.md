@@ -238,3 +238,27 @@ MARKET 3 BUY 2 505
 The first buy pays 500 + 505 paise. Its remaining 504 cannot purchase the last lot, so one expires with Budget. The second buy takes that last lot and expires one with NoLiquidity. When several stops coincide, check completion, liquidity, self-trade and then budget in that order. C5 in [the market fixtures](tests/market.txt) exercises a self-cross when the remaining budget is already zero.
 
 The budget is a per-command simulated spending ceiling. A trader has no persistent cash or inventory balance yet.
+
+## Phase 1D · Differential testing and independent invariants
+
+A seed initializes a local pseudorandom generator. [The generator](tests/generated.py) chooses inputs from submission history without consulting either matcher. A cancellation may legitimately target an already filled order. Each scenario starts empty. Seed modulo five selects balanced flow, tight FIFO queues, deeper sweeps, thin liquidity or integer boundaries. These are testing workloads. They do not estimate real-world market frequencies.
+
+Run both Cargo test profiles first, then try a single scenario.
+
+```sh
+python3 tests/generated.py --seed 42
+python3 tests/generated.py --seed 42 --emit > target/seed42.txt
+target/debug/exchange < target/seed42.txt
+```
+
+The full campaign runs seeds 0 through 99 with 1,000 commands each. For reproducibility, keep the generator, Python version and seed together. Check the input digest in [ROADMAP.md](ROADMAP.md) when reproducing the full run.
+
+**Three checks answer different questions.**
+
+1. Does Rust agree with the Python linear scan? Compare every trade, disposition and ordered snapshot after each command.
+2. Is output repeatable? Compare both runs of each profile to the same expected bytes.
+3. Could the two algorithms share a mistake? Audit the observed transcript. The previous opposite queue, in price-time order, determines the only eligible maker prefix. Verify every fill is maximal, every stop reason is justified and rejected requests preserve the previous book. Reconstruct original, filled, cancelled, expired and live lots for every order. Hand-worked transcripts also check both implementations against fixed expectations.
+
+If a report first differs at command k, [the runner](tests/generated.py) saves commands 1 through k in `target/failure-<seed>.txt`. This is the shortest failing **prefix** for that comparison. An even smaller example might be possible by removing unrelated earlier commands and remapping IDs.
+
+**Checkpoint.** In [D2](tests/regression.txt), price and quantity both equal 2³² − 1. Set the budget one paise below their product times five. Can the buyer afford the final lot? Exactly one lot must expire. Rounding the affordable quantity up would overspend the simulated budget.

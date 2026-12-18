@@ -223,4 +223,4 @@ A student can build a convincing, inspectable exchange simulator on a laptop. Pr
 
 **Checkpoint answer.** A and B sell 70 in total. C keeps all 50 at ₹100.10. The buyer rests 15 at ₹100.05 ahead of D and E by price. The spread is now ₹0.05. Cash spent is ₹7,003.50 and the remaining hold is ₹1,500.75. The same incoming limit order acted first as a taker and then as a maker.
 
-**Phase 1A update.** See [the rulebook and Rust lessons](LEARNING.md) and [the smaller milestones and acceptance cases](ROADMAP.md). Those documents govern the first demo. Phase 1A is verified. Phase 1B and any installations require separate approval.
+**Phase 1D update.** The single-instrument CLI supports limit orders, owner cancellations and market orders. See [the lessons](LEARNING.md) and [verified milestones](ROADMAP.md). Work stops before accounts, networking and frontend development.

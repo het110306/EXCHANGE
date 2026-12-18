@@ -6,7 +6,7 @@ import re
 import subprocess
 import unittest
 
-from reference import MAX_ID, Reference, parse
+from reference import Cancel, MAX_ID, Reference, parse
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,11 +51,23 @@ class Comparison(unittest.TestCase):
         blocks = output.split("SIM #")[1:]
         self.assertEqual(len(commands), len(blocks))
         for seq, (command, block) in enumerate(zip(commands, blocks), 1):
+            self.audit_sequence = seq
             header, *trades, outcome, bids, asks = block.splitlines()
             self.assertEqual(int(header), seq)
             if outcome.startswith("Rejected"):
                 self.assertEqual(trades, [])
                 self.assertEqual([bids, asks], previous)
+                try:
+                    request = parse(seq, command)
+                except ValueError as error:
+                    self.assertEqual(outcome, f"Rejected({error})")
+                else:
+                    self.assertIsInstance(request, Cancel)
+                    if request.target in live:
+                        self.assertNotEqual(orders[request.target].owner, request.owner)
+                        self.assertEqual(outcome, "Rejected(NotOwner)")
+                    else:
+                        self.assertEqual(outcome, "Rejected(UnknownOrder)")
             elif outcome.startswith("Cancelled"):
                 self.assertEqual(trades, [])
                 request = parse(seq, command)
@@ -66,14 +78,22 @@ class Comparison(unittest.TestCase):
                 cancelled[target] += size
             else:
                 orders[seq] = parse(seq, command)
+                # The previous snapshot was checked for best-price/FIFO order.
+                # Its opposite side is the only legal sequence of makers.
+                queue = [oid for oid in live if orders[oid].side != orders[seq].side]
                 if outcome.startswith("Expired"):
                     expired[seq] = int(outcome.split("(")[1].split(",")[0])
             previous = [bids, asks]
 
             spent = 0
-            for trade in trades:
+            for index, trade in enumerate(trades):
                 maker, taker, size, price = map(int, re.findall(r"\d+", trade))
                 self.assertEqual(taker, seq)
+                self.assertEqual(maker, queue[index])
+                cap = min(live[maker], orders[taker].remaining - filled[taker])
+                if orders[taker].budget is not None:
+                    cap = min(cap, (orders[taker].budget - spent) // (5 * price))
+                self.assertEqual(size, cap)
                 self.assertLess(maker, taker)
                 self.assertGreater(size, 0)
                 self.assertNotEqual(orders[maker].owner, orders[taker].owner)
@@ -90,6 +110,35 @@ class Comparison(unittest.TestCase):
                     self.assertGreaterEqual(price, orders[taker].price)
                 filled[maker] += size
                 filled[taker] += size
+
+            if seq in orders:
+                taker_order = orders[seq]
+                left = taker_order.remaining - filled[seq]
+                if not left:
+                    self.assertEqual(outcome, "Filled")
+                else:
+                    # Only a budget-limited fill can leave both parties unfinished.
+                    next_index = len(trades)
+                    if trades and size < live[maker]:
+                        next_index -= 1
+                    head = orders[queue[next_index]] if next_index < len(queue) else None
+                    if taker_order.price is not None:
+                        limit = taker_order.price
+                        crosses = head and (head.price <= limit if taker_order.side == "BUY"
+                                            else head.price >= limit)
+                        if crosses:
+                            self.assertEqual(head.owner, taker_order.owner)
+                            self.assertEqual(outcome, f"Expired({left}, SelfTrade)")
+                        else:
+                            self.assertEqual(outcome, f"Rested({left})")
+                    elif head is None:
+                        self.assertEqual(outcome, f"Expired({left}, NoLiquidity)")
+                    elif head.owner == taker_order.owner:
+                        self.assertEqual(outcome, f"Expired({left}, SelfTrade)")
+                    else:
+                        self.assertIsNotNone(taker_order.budget)
+                        self.assertLess(taker_order.budget - spent, 5 * head.price)
+                        self.assertEqual(outcome, f"Expired({left}, Budget)")
 
             live = {}
             best = {}
@@ -140,6 +189,13 @@ class Comparison(unittest.TestCase):
     def test_markets(self):
         cases = list(transcripts("market.txt"))
         self.assertEqual([case[0] for case in cases], [f"[C{i}]" for i in range(1, 9)])
+        for name, inputs, expected in cases:
+            with self.subTest(case=name):
+                self.run_trace(inputs, expected)
+
+    def test_regressions(self):
+        cases = list(transcripts("regression.txt"))
+        self.assertEqual([case[0] for case in cases], ["[D1]", "[D2]"])
         for name, inputs, expected in cases:
             with self.subTest(case=name):
                 self.run_trace(inputs, expected)

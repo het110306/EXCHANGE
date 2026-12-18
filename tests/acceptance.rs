@@ -7,6 +7,7 @@ fn check(case: &str) {
         .split("\n\n")
         .chain(include_str!("cancel.txt").split("\n\n"))
         .chain(include_str!("market.txt").split("\n\n"))
+        .chain(include_str!("regression.txt").split("\n\n"))
         .find(|block| block.lines().next() == Some(case))
         .expect("missing acceptance transcript");
     let mut input = String::new();
@@ -147,4 +148,14 @@ fn c7_budget_bounds() {
 #[test]
 fn c8_exact_and_maximum() {
     check("[C8]");
+}
+
+#[test]
+fn d1_reuse_level_after_partial_cancel() {
+    check("[D1]");
+}
+
+#[test]
+fn d2_budget_one_paise_below_maximum_trade() {
+    check("[D2]");
 }
