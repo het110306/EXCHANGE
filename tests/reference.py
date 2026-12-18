@@ -28,8 +28,16 @@ class Order:
     price: int
 
 
+@dataclass
+class Cancel:
+    owner: int
+    target: int
+
+
 def parse(sequence, line):
     fields = line.split()
+    if len(fields) == 3 and fields[0] == "CANCEL":
+        return Cancel(number(fields[1], MAX_ID), number(fields[2], MAX_ID))
     if len(fields) != 5 or fields[0] != "LIMIT":
         raise ValueError("Syntax")
     owner = number(fields[1], MAX_ID)
@@ -56,12 +64,21 @@ class Reference:
         except ValueError as error:
             result.append(f"Rejected({error})")
         else:
-            outcome = self.match(order, result)
+            outcome = self.cancel(order) if isinstance(order, Cancel) else self.match(order, result)
             result.append(outcome)
 
         result.append("BIDS " + self.depth("BUY"))
         result.append("ASKS " + self.depth("SELL"))
         return "\n".join(result) + "\n"
+
+    def cancel(self, request):
+        for order in self.live:
+            if order.id == request.target:
+                if order.owner != request.owner:
+                    return "Rejected(NotOwner)"
+                self.live.remove(order)
+                return f"Cancelled({order.id}, {order.remaining})"
+        return "Rejected(UnknownOrder)"
 
     def match(self, order, events):
         # Lower ask is better for a buyer. Negate bid prices for a seller.

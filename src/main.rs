@@ -1,7 +1,7 @@
 use std::io::{self, BufRead, Write};
 use std::str::FromStr;
 
-use exchange::{Disposition, Exchange, Levels, LimitOrder, Lots, PriceTicks, Rejection, Report, Side};
+use exchange::{Command, Disposition, Exchange, Levels, LimitOrder, Lots, PriceTicks, Rejection, Report, Side};
 
 fn positive<T: FromStr>(field: &str) -> Result<T, Rejection> {
     if !field.bytes().all(|b| b.is_ascii_digit()) {
@@ -14,8 +14,11 @@ fn positive<T: FromStr>(field: &str) -> Result<T, Rejection> {
     digits.parse().map_err(|_| Rejection::OutOfRange)
 }
 
-fn parse(line: &str) -> Result<LimitOrder, Rejection> {
+fn parse(line: &str) -> Result<Command, Rejection> {
     let fields: Vec<_> = line.split_whitespace().collect();
+    if let ["CANCEL", trader, target] = fields.as_slice() {
+        return Ok(Command::Cancel { trader: positive(trader)?, target: positive(target)? });
+    }
     let ["LIMIT", trader, side, lots, ticks] = fields.as_slice() else {
         return Err(Rejection::Syntax);
     };
@@ -25,12 +28,12 @@ fn parse(line: &str) -> Result<LimitOrder, Rejection> {
         "SELL" => Side::Sell,
         _ => return Err(Rejection::Syntax),
     };
-    Ok(LimitOrder {
+    Ok(Command::Limit(LimitOrder {
         trader,
         side,
         lots: Lots(positive(lots)?),
         limit: PriceTicks(positive(ticks)?),
-    })
+    }))
 }
 
 fn print_levels(
@@ -69,6 +72,7 @@ fn print_report(out: &mut impl Write, report: Report, book: &Exchange) -> io::Re
         )?;
     }
     match report.disposition {
+        Disposition::Cancelled { target, lots } => writeln!(out, "Cancelled({target}, {lots})")?,
         Disposition::Filled => writeln!(out, "Filled")?,
         Disposition::Rested(lots) => writeln!(out, "Rested({lots})")?,
         Disposition::ExpiredSelfTrade(lots) => writeln!(out, "Expired({lots}, SelfTrade)")?,
@@ -86,7 +90,7 @@ fn main() -> io::Result<()> {
         if line.trim().is_empty() {
             continue;
         }
-        let report = book.submit(parse(&line)).map_err(|_| io::Error::other("SequenceExhausted"))?;
+        let report = book.process(parse(&line)).map_err(|_| io::Error::other("SequenceExhausted"))?;
         print_report(&mut out, report, &book)?;
         out.flush()?;
     }

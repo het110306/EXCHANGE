@@ -5,6 +5,7 @@ use std::process::{Command, Stdio};
 fn check(case: &str) {
     let transcript = include_str!("cases.txt")
         .split("\n\n")
+        .chain(include_str!("cancel.txt").split("\n\n"))
         .find(|block| block.lines().next() == Some(case))
         .expect("missing acceptance transcript");
     let mut input = String::new();
@@ -90,4 +91,19 @@ fn a11_large_queue() {
 #[test]
 fn a12_malformed_lines() {
     check("[A12]");
+}
+
+#[test]
+fn b1_cancel_owner_fifo_and_last_partial() {
+    check("[B1]");
+}
+
+#[test]
+fn b2_cancel_bid_head_tail_and_unknown() {
+    check("[B2]");
+}
+
+#[test]
+fn b3_invalid_and_expired_targets() {
+    check("[B3]");
 }

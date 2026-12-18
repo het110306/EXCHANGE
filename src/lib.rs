@@ -1,6 +1,6 @@
 //! Single-writer SIM exchange. Only the adapter knows about text or I/O.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::num::{NonZeroU32, NonZeroU64};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,6 +21,12 @@ pub struct LimitOrder {
     pub side: Side,
     pub lots: Lots,
     pub limit: PriceTicks,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Command {
+    Limit(LimitOrder),
+    Cancel { trader: NonZeroU64, target: NonZeroU64 },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -46,11 +52,14 @@ pub enum Rejection {
     InvalidInteger,
     OutOfRange,
     ZeroValue,
+    UnknownOrder,
+    NotOwner,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Disposition {
     Filled,
+    Cancelled { target: u64, lots: u32 },
     Rested(u32),
     ExpiredSelfTrade(u32),
     Rejected(Rejection),
@@ -71,6 +80,8 @@ pub struct Exchange {
     last_sequence: u64,
     bids: Levels,
     asks: Levels,
+    // Never used for priority. Queue offsets would go stale on every front removal.
+    live: HashMap<u64, (Side, PriceTicks)>,
 }
 
 impl Exchange {
@@ -87,14 +98,64 @@ impl Exchange {
         &mut self,
         command: Result<LimitOrder, Rejection>,
     ) -> Result<Report, SequenceExhausted> {
+        self.process(command.map(Command::Limit))
+    }
+
+    pub fn process(
+        &mut self,
+        command: Result<Command, Rejection>,
+    ) -> Result<Report, SequenceExhausted> {
         let sequence = self.last_sequence.checked_add(1).ok_or(SequenceExhausted)?;
         self.last_sequence = sequence;
         let mut trades = Vec::new();
         let disposition = match command {
-            Ok(order) => self.match_limit(sequence, order, &mut trades),
+            Ok(Command::Limit(order)) => self.match_limit(sequence, order, &mut trades),
+            Ok(Command::Cancel { trader, target }) => self.cancel(trader, target.get()),
             Err(reason) => Disposition::Rejected(reason),
         };
+        debug_assert!(self.index_consistent());
         Ok(Report { sequence, trades, disposition })
+    }
+
+    fn index_consistent(&self) -> bool {
+        let mut count = 0;
+        for (side, levels) in [(Side::Buy, &self.bids), (Side::Sell, &self.asks)] {
+            for (&price, queue) in levels {
+                if queue.is_empty() {
+                    return false;
+                }
+                for order in queue {
+                    if self.live.get(&order.id) != Some(&(side, price)) {
+                        return false;
+                    }
+                    count += 1;
+                }
+            }
+        }
+        count == self.live.len()
+    }
+
+    fn cancel(&mut self, trader: NonZeroU64, target: u64) -> Disposition {
+        let Some(&(side, price)) = self.live.get(&target) else {
+            return Disposition::Rejected(Rejection::UnknownOrder);
+        };
+        let levels = match side {
+            Side::Buy => &mut self.bids,
+            Side::Sell => &mut self.asks,
+        };
+        let queue = levels.get_mut(&price).expect("indexed level must exist");
+        let position = queue.iter().position(|o| o.id == target)
+            .expect("indexed order must be live");
+        if queue[position].trader != trader {
+            return Disposition::Rejected(Rejection::NotOwner);
+        }
+        // Ordered removal keeps the relative priority of every survivor.
+        let removed = queue.remove(position).expect("position was just located");
+        if queue.is_empty() {
+            levels.remove(&price);
+        }
+        self.live.remove(&target);
+        Disposition::Cancelled { target, lots: removed.remaining }
     }
 
     fn match_limit(&mut self, id: u64, order: LimitOrder, trades: &mut Vec<Trade>) -> Disposition {
@@ -135,6 +196,7 @@ impl Exchange {
             incoming.remaining -= lots;
             maker.remaining -= lots;
             if maker.remaining == 0 {
+                self.live.remove(&maker.id);
                 queue.pop_front();
             }
             if queue.is_empty() {
@@ -146,6 +208,7 @@ impl Exchange {
         if remaining == 0 {
             Disposition::Filled
         } else {
+            self.live.insert(id, (order.side, order.limit));
             same.entry(order.limit).or_default().push_back(incoming);
             Disposition::Rested(remaining)
         }

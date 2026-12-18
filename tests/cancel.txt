@@ -1,0 +1,107 @@
+[B1]
+>LIMIT 1 SELL 2 100
+SIM #1
+Rested(2)
+BIDS -
+ASKS 100[#1:T1x2]
+>LIMIT 2 SELL 2 100
+SIM #2
+Rested(2)
+BIDS -
+ASKS 100[#1:T1x2,#2:T2x2]
+>LIMIT 3 SELL 2 100
+SIM #3
+Rested(2)
+BIDS -
+ASKS 100[#1:T1x2,#2:T2x2,#3:T3x2]
+>CANCEL 9 2
+SIM #4
+Rejected(NotOwner)
+BIDS -
+ASKS 100[#1:T1x2,#2:T2x2,#3:T3x2]
+>CANCEL 2 2
+SIM #5
+Cancelled(2, 2)
+BIDS -
+ASKS 100[#1:T1x2,#3:T3x2]
+>CANCEL 2 2
+SIM #6
+Rejected(UnknownOrder)
+BIDS -
+ASKS 100[#1:T1x2,#3:T3x2]
+>LIMIT 4 BUY 3 100
+SIM #7
+TRADE maker=1 taker=7 lots=2 ticks=100
+TRADE maker=3 taker=7 lots=1 ticks=100
+Filled
+BIDS -
+ASKS 100[#3:T3x1]
+>CANCEL 1 1
+SIM #8
+Rejected(UnknownOrder)
+BIDS -
+ASKS 100[#3:T3x1]
+>CANCEL 3 3
+SIM #9
+Cancelled(3, 1)
+BIDS -
+ASKS -
+
+[B2]
+>LIMIT 1 BUY 3 91
+SIM #1
+Rested(3)
+BIDS 91[#1:T1x3]
+ASKS -
+>LIMIT 1 BUY 2 91
+SIM #2
+Rested(2)
+BIDS 91[#1:T1x3,#2:T1x2]
+ASKS -
+>LIMIT 2 BUY 1 91
+SIM #3
+Rested(1)
+BIDS 91[#1:T1x3,#2:T1x2,#3:T2x1]
+ASKS -
+>CANCEL 2 3
+SIM #4
+Cancelled(3, 1)
+BIDS 91[#1:T1x3,#2:T1x2]
+ASKS -
+>CANCEL 1 1
+SIM #5
+Cancelled(1, 3)
+BIDS 91[#2:T1x2]
+ASKS -
+>CANCEL 1 6
+SIM #6
+Rejected(UnknownOrder)
+BIDS 91[#2:T1x2]
+ASKS -
+
+[B3]
+>LIMIT 1 BUY 1 99
+SIM #1
+Rested(1)
+BIDS 99[#1:T1x1]
+ASKS -
+>LIMIT 1 SELL 1 99
+SIM #2
+Expired(1, SelfTrade)
+BIDS 99[#1:T1x1]
+ASKS -
+>CANCEL 1 2
+SIM #3
+Rejected(UnknownOrder)
+BIDS 99[#1:T1x1]
+ASKS -
+>CANCEL 1 0
+SIM #4
+Rejected(ZeroValue)
+BIDS 99[#1:T1x1]
+ASKS -
+>CANCEL 1
+SIM #5
+Rejected(Syntax)
+BIDS 99[#1:T1x1]
+ASKS -

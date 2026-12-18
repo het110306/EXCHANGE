@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phase 1A complete and verified. Stopped before 1B.** The executable handles limit orders for SIM only. All values are simulated.
+**Phase 1B verified.** SIM supports limit orders and owner cancellations. Target V1 date is 23 December 2026. All values are simulated.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -112,7 +112,7 @@ Each milestone requires its own tests and a matching extension of the Python ora
 
 | Status | Milestone | Demonstration and acceptance gate |
 |---|---|---|
-| [ ] | 1B · Cancel | Three sells of 2 at 100 from traders 1, 2, 3. Trader 9 cancelling #2 gives NotOwner. Trader 2 cancels #2 for 2. Repeat gives UnknownOrder. A fourth trader buying 3 takes 2 from #1 then 1 from #3. Cancelling filled #1 fails. Trader 3 cancels the last unit and the level disappears. |
+| [x] | 1B · Cancel | Three sells of 2 at 100 from traders 1, 2, 3. Trader 9 cancelling #2 gives NotOwner. Trader 2 cancels #2 for 2. Repeat gives UnknownOrder. A fourth trader buying 3 takes 2 from #1 then 1 from #3. Cancelling filled #1 fails. Trader 3 cancels the last unit and the level disappears. |
 | [ ] | 1C · Market | Empty market sell of 3 expires 3 with NoLiquidity. Against bids 2 at 101 and 1 at 100, sell 5 trades 2 then 1 and expires 2. Reproduce both budget examples in LEARNING.md and reject a zero budget. Verify market self-cross expiry. |
 | [ ] | 1D · Generated comparisons | Run 10 fixed seeds × 100 commands. Save the first divergence with its shortest failing input prefix. Compare complete outcomes, queues and invariants after every command. |
 | [ ] | 2A · Holds | With ₹100 and no holdings, a buy for 2 at 1000 ticks reserves ₹100. Another buy for 1 at 1 tick and a sell for 1 both fail for insufficient available assets. Cancel the first bid and restore ₹100. |
@@ -121,3 +121,7 @@ Each milestone requires its own tests and a matching extension of the Python ora
 | [ ] | 3B · Baseline | Report reproducible local throughput and latency distributions separately for the core and CLI. Document compiler settings, workloads, command counts, repetitions and variability. |
 
 After these gates, plan multi-instrument support, recovery, the network gateway and web terminal in that order. See the [long-term phases](PROJECT_PLAN.md#5-learning-roadmap-and-release-gates). The simulator remains local and uses simulated money throughout.
+
+### Phase 1B verification
+
+[Cancellation fixtures](tests/cancel.txt) B1–B3 cover ownership, FIFO, head and tail removal, partial remainders, level pruning, stale IDs and validation. All 16 Rust tests passed per profile. All four Python groups passed, including repeatability and full transcript comparison. Use the Phase 1A verification commands above.

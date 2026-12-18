@@ -11,8 +11,8 @@ from reference import MAX_ID, Reference, parse
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def transcripts():
-    for block in Path(__file__).with_name("cases.txt").read_text().strip().split("\n\n"):
+def transcripts(filename="cases.txt"):
+    for block in Path(__file__).with_name(filename).read_text().strip().split("\n\n"):
         name, *lines = block.splitlines()
         inputs = [line[1:] for line in lines if line.startswith(">")]
         expected = "".join(line + "\n" for line in lines if not line.startswith(">"))
@@ -45,6 +45,8 @@ class Comparison(unittest.TestCase):
         """Audit the Rust transcript independently of the model's live list."""
         orders, filled, expired = {}, Counter(), Counter()
         previous = ["BIDS -", "ASKS -"]
+        cancelled = Counter()
+        live = {}
         commands = [line for line in inputs if line.strip()]
         blocks = output.split("SIM #")[1:]
         self.assertEqual(len(commands), len(blocks))
@@ -54,6 +56,14 @@ class Comparison(unittest.TestCase):
             if outcome.startswith("Rejected"):
                 self.assertEqual(trades, [])
                 self.assertEqual([bids, asks], previous)
+            elif outcome.startswith("Cancelled"):
+                self.assertEqual(trades, [])
+                request = parse(seq, command)
+                target, size = map(int, re.findall(r"\d+", outcome))
+                self.assertEqual(request.target, target)
+                self.assertEqual(request.owner, orders[target].owner)
+                self.assertEqual(live[target], size)
+                cancelled[target] += size
             else:
                 orders[seq] = parse(seq, command)
                 if outcome.startswith("Expired"):
@@ -101,7 +111,7 @@ class Comparison(unittest.TestCase):
             if len(best) == 2:
                 self.assertLess(best["BUY"], best["SELL"])
             for oid, order in orders.items():
-                self.assertEqual(order.remaining, filled[oid] + expired[oid] + live.get(oid, 0))
+                self.assertEqual(order.remaining, filled[oid] + expired[oid] + cancelled[oid] + live.get(oid, 0))
 
     def test_a1_through_a12(self):
         cases = list(transcripts())
@@ -112,6 +122,13 @@ class Comparison(unittest.TestCase):
                 if name == "[A11]":
                     sizes = re.findall(r"x(\d+)", reports[1])
                     self.assertEqual(sum(map(int, sizes)), 8_589_934_590)
+
+    def test_cancellations(self):
+        cases = list(transcripts("cancel.txt"))
+        self.assertEqual([case[0] for case in cases], ["[B1]", "[B2]", "[B3]"])
+        for name, inputs, expected in cases:
+            with self.subTest(case=name):
+                self.run_trace(inputs, expected)
 
     def test_a13_sequence_exhaustion(self):
         # The paired Rust unit test seeds the same private state.

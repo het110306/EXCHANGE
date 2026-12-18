@@ -211,3 +211,11 @@ LIMIT 4 SELL 3 1999
 ```
 
 Sequence #2 is rejected. The sell fills #1 for two and #3 for one. The surviving bid is #3 for one. The gap in IDs is deliberate.
+
+## Phase 1B · Remove a live remainder
+
+Use `CANCEL trader_id order_id`. A successful `Cancelled(3, 1)` removes one remaining lot from order #3. The cancellation consumes its own sequence. A different trader gets NotOwner, and an ID with no live remainder gives UnknownOrder.
+
+The Rust HashMap points from ID to side and price. Storing a deque offset would require updates when earlier orders leave. Instead, find the level and scan just that queue. An ordered removal preserves FIFO. Expected cost is O(log(P + 1) + Q) for P levels and Q orders at the target level. Only fully consumed or cancelled orders leave the index. Debug builds check the index against the queues after every command. The Python oracle scans its independent list.
+
+Try [B1](tests/cancel.txt). With three sellers offering two each, remove the middle seller. A buyer taking three must fill #1 for two then #3 for one. Cancelling #3 removes only its last lot. For every accepted order, original lots = filled + live + cancelled + expired. This checks order quantities. No financial balances are involved.
