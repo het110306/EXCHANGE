@@ -51,3 +51,20 @@ export function apply(s:State,u:Update):State{
   n.samples={...s.samples,[k]:[...s.samples[k].slice(-159),{seq:u.sequence,book}]}
   return n
 }
+
+// Store unrounded ratios in ticks until chart projection. Include the forming bar.
+export function studies(t:Trade[],size:number){
+  const bars=candles(t,size)
+  let volume=0n,value=0n
+  return bars.map((bar,i)=>{
+    for(const r of t.slice(i*size,(i+1)*size)){
+      volume+=BigInt(r.lots)
+      value+=BigInt(r.ticks)*BigInt(r.lots)
+    }
+    const average=(window:number)=>i+1<window?null:{
+      numerator:bars.slice(i+1-window,i+1).reduce((v,r)=>v+r.ohlc[1],0n),
+      denominator:BigInt(window)
+    }
+    return {...bar,vwap:{numerator:value,denominator:volume},fast:average(10),slow:average(20)}
+  })
+}
