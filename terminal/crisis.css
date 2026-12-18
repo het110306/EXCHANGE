@@ -1,0 +1,30 @@
+.crisis{display:grid;flex:1;min-height:0;gap:4px;padding:4px;grid-template-columns:235px 1fr 30%;grid-template-rows:35px minmax(425px,1fr) 201px}
+.crisis .design{grid-row:2/4}
+.crisis .simbar span{width:110px}
+.crisis fieldset{margin:0;padding:10px 11px;border:0;min-width:0}
+.crisis fieldset>select{width:100%;font-size:12px;color:var(--amber);height:30px}
+.crisis p{font-size:11px;line-height:1.5;margin:10px 0}
+.crisis .design>p{margin:auto 11px 9px}
+.crisis fieldset label,.crisis fieldset div{display:flex;justify-content:space-between;align-items:center;height:28px}
+.crisis fieldset input{width:94px;background:#121212;border:1px solid #373737;text-align:right;padding:4px;font:12px var(--mono)}
+.crisis fieldset input:invalid{color:var(--red)}
+.crisis fieldset h3{margin:8px -11px 6px}
+.crisis fieldset div{margin-bottom:5px}
+.crisis fieldset button{width:31%;border:1px solid #444;height:23px}
+.paths{flex:1;min-height:0;position:relative;display:flex}
+.paths label{position:absolute;left:12px;pointer-events:none;font-size:10px}
+.crisis th,.crisis td{height:23px;padding:0 8px;font-size:11px}
+.crisis th{font-size:10px}
+.crisis td:nth-child(2){color:#a9c9ec}
+.crisis td:nth-child(3){color:var(--amber)}
+.crisis .outcomes{display:grid;grid-template-rows:1fr 33%;gap:4px;min-height:0}
+.outcomes table{height:100%}
+.crisis .matrix td{color:#eee;border:2px solid #080808}
+.crisis .scroll div{padding:5px 11px;border-bottom:1px solid #232323;font-size:11px}
+@media(max-height:850px){
+ .crisis{grid-template-rows:33px minmax(390px,1fr) 185px}
+ .crisis td,.crisis th{height:21px}
+ .crisis fieldset label{height:26px}
+ .crisis fieldset{padding-block:6px}
+ .crisis p{margin:5px 0}
+}
