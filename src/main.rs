@@ -1,0 +1,94 @@
+use std::io::{self, BufRead, Write};
+use std::str::FromStr;
+
+use exchange::{Disposition, Exchange, Levels, LimitOrder, Lots, PriceTicks, Rejection, Report, Side};
+
+fn positive<T: FromStr>(field: &str) -> Result<T, Rejection> {
+    if !field.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(Rejection::InvalidInteger);
+    }
+    let digits = field.trim_start_matches('0');
+    if digits.is_empty() {
+        return Err(Rejection::ZeroValue);
+    }
+    digits.parse().map_err(|_| Rejection::OutOfRange)
+}
+
+fn parse(line: &str) -> Result<LimitOrder, Rejection> {
+    let fields: Vec<_> = line.split_whitespace().collect();
+    let ["LIMIT", trader, side, lots, ticks] = fields.as_slice() else {
+        return Err(Rejection::Syntax);
+    };
+    let trader = positive(trader)?;
+    let side = match *side {
+        "BUY" => Side::Buy,
+        "SELL" => Side::Sell,
+        _ => return Err(Rejection::Syntax),
+    };
+    Ok(LimitOrder {
+        trader,
+        side,
+        lots: Lots(positive(lots)?),
+        limit: PriceTicks(positive(ticks)?),
+    })
+}
+
+fn print_levels(
+    out: &mut impl Write,
+    label: &str,
+    levels: &Levels,
+    side: Side,
+) -> io::Result<()> {
+    write!(out, "{label}")?;
+    if levels.is_empty() {
+        write!(out, " -")?;
+    }
+    let mut entries = levels.iter();
+    while let Some((price, queue)) = match side {
+        Side::Buy => entries.next_back(),
+        Side::Sell => entries.next(),
+    } {
+        write!(out, " {}[", price.0)?;
+        for (index, order) in queue.iter().enumerate() {
+            if index > 0 {
+                write!(out, ",")?;
+            }
+            write!(out, "#{}:T{}x{}", order.id, order.trader, order.remaining)?;
+        }
+        write!(out, "]")?;
+    }
+    writeln!(out)
+}
+
+fn print_report(out: &mut impl Write, report: Report, book: &Exchange) -> io::Result<()> {
+    writeln!(out, "SIM #{}", report.sequence)?;
+    for trade in report.trades {
+        writeln!(
+            out, "TRADE maker={} taker={} lots={} ticks={}",
+            trade.maker, trade.taker, trade.lots, trade.price.0
+        )?;
+    }
+    match report.disposition {
+        Disposition::Filled => writeln!(out, "Filled")?,
+        Disposition::Rested(lots) => writeln!(out, "Rested({lots})")?,
+        Disposition::ExpiredSelfTrade(lots) => writeln!(out, "Expired({lots}, SelfTrade)")?,
+        Disposition::Rejected(reason) => writeln!(out, "Rejected({reason:?})")?,
+    }
+    print_levels(out, "BIDS", book.bids(), Side::Buy)?;
+    print_levels(out, "ASKS", book.asks(), Side::Sell)
+}
+
+fn main() -> io::Result<()> {
+    let mut book = Exchange::default();
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let report = book.submit(parse(&line)).map_err(|_| io::Error::other("SequenceExhausted"))?;
+        print_report(&mut out, report, &book)?;
+        out.flush()?;
+    }
+    Ok(())
+}
