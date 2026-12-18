@@ -19,6 +19,19 @@ fn parse(line: &str) -> Result<Command, Rejection> {
     if let ["CANCEL", trader, target] = fields.as_slice() {
         return Ok(Command::Cancel { trader: positive(trader)?, target: positive(target)? });
     }
+    if let ["MARKET", trader, "BUY", lots, budget] = fields.as_slice() {
+        return Ok(Command::MarketBuy {
+            trader: positive(trader)?,
+            lots: Lots(positive(lots)?),
+            budget_paise: positive(budget)?,
+        });
+    }
+    if let ["MARKET", trader, "SELL", lots] = fields.as_slice() {
+        return Ok(Command::MarketSell {
+            trader: positive(trader)?,
+            lots: Lots(positive(lots)?),
+        });
+    }
     let ["LIMIT", trader, side, lots, ticks] = fields.as_slice() else {
         return Err(Rejection::Syntax);
     };
@@ -76,6 +89,8 @@ fn print_report(out: &mut impl Write, report: Report, book: &Exchange) -> io::Re
         Disposition::Filled => writeln!(out, "Filled")?,
         Disposition::Rested(lots) => writeln!(out, "Rested({lots})")?,
         Disposition::ExpiredSelfTrade(lots) => writeln!(out, "Expired({lots}, SelfTrade)")?,
+        Disposition::ExpiredNoLiquidity(lots) => writeln!(out, "Expired({lots}, NoLiquidity)")?,
+        Disposition::ExpiredBudget(lots) => writeln!(out, "Expired({lots}, Budget)")?,
         Disposition::Rejected(reason) => writeln!(out, "Rejected({reason:?})")?,
     }
     print_levels(out, "BIDS", book.bids(), Side::Buy)?;

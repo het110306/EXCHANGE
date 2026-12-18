@@ -6,6 +6,7 @@ fn check(case: &str) {
     let transcript = include_str!("cases.txt")
         .split("\n\n")
         .chain(include_str!("cancel.txt").split("\n\n"))
+        .chain(include_str!("market.txt").split("\n\n"))
         .find(|block| block.lines().next() == Some(case))
         .expect("missing acceptance transcript");
     let mut input = String::new();
@@ -106,4 +107,44 @@ fn b2_cancel_bid_head_tail_and_unknown() {
 #[test]
 fn b3_invalid_and_expired_targets() {
     check("[B3]");
+}
+
+#[test]
+fn c1_empty_and_sweep() {
+    check("[C1]");
+}
+
+#[test]
+fn c2_partial_budget() {
+    check("[C2]");
+}
+
+#[test]
+fn c3_insufficient_depth() {
+    check("[C3]");
+}
+
+#[test]
+fn c4_multi_level_affordability() {
+    check("[C4]");
+}
+
+#[test]
+fn c5_self_trade_precedence() {
+    check("[C5]");
+}
+
+#[test]
+fn c6_market_sell_self_cross() {
+    check("[C6]");
+}
+
+#[test]
+fn c7_budget_bounds() {
+    check("[C7]");
+}
+
+#[test]
+fn c8_exact_and_maximum() {
+    check("[C8]");
 }

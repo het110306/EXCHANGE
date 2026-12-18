@@ -70,6 +70,7 @@ class Comparison(unittest.TestCase):
                     expired[seq] = int(outcome.split("(")[1].split(",")[0])
             previous = [bids, asks]
 
+            spent = 0
             for trade in trades:
                 maker, taker, size, price = map(int, re.findall(r"\d+", trade))
                 self.assertEqual(taker, seq)
@@ -78,7 +79,12 @@ class Comparison(unittest.TestCase):
                 self.assertNotEqual(orders[maker].owner, orders[taker].owner)
                 self.assertNotEqual(orders[maker].side, orders[taker].side)
                 self.assertEqual(price, orders[maker].price)
-                if orders[taker].side == "BUY":
+                if orders[taker].budget is not None:
+                    spent += 5 * price * size
+                    self.assertLessEqual(spent, orders[taker].budget)
+                if orders[taker].price is None:
+                    self.assertNotIn("Rested", outcome)
+                elif orders[taker].side == "BUY":
                     self.assertLessEqual(price, orders[taker].price)
                 else:
                     self.assertGreaterEqual(price, orders[taker].price)
@@ -101,6 +107,7 @@ class Comparison(unittest.TestCase):
                         self.assertNotIn(oid, live)
                         self.assertGreater(size, 0)
                         order = orders[oid]
+                        self.assertIsNotNone(order.price)
                         self.assertEqual((order.side, order.price, order.owner),
                                          (side, int(price), owner))
                         live[oid] = size
@@ -126,6 +133,13 @@ class Comparison(unittest.TestCase):
     def test_cancellations(self):
         cases = list(transcripts("cancel.txt"))
         self.assertEqual([case[0] for case in cases], ["[B1]", "[B2]", "[B3]"])
+        for name, inputs, expected in cases:
+            with self.subTest(case=name):
+                self.run_trace(inputs, expected)
+
+    def test_markets(self):
+        cases = list(transcripts("market.txt"))
+        self.assertEqual([case[0] for case in cases], [f"[C{i}]" for i in range(1, 9)])
         for name, inputs, expected in cases:
             with self.subTest(case=name):
                 self.run_trace(inputs, expected)

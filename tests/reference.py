@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from itertools import groupby
+from typing import Optional
 
 MAX_ID = 2**64 - 1
 MAX_FIELD = 2**32 - 1
@@ -25,7 +26,8 @@ class Order:
     owner: int
     side: str
     remaining: int
-    price: int
+    price: Optional[int]
+    budget: Optional[int] = None
 
 
 @dataclass
@@ -38,6 +40,12 @@ def parse(sequence, line):
     fields = line.split()
     if len(fields) == 3 and fields[0] == "CANCEL":
         return Cancel(number(fields[1], MAX_ID), number(fields[2], MAX_ID))
+    if len(fields) == 5 and fields[0] == "MARKET" and fields[2] == "BUY":
+        return Order(sequence, number(fields[1], MAX_ID), "BUY",
+                     number(fields[3], MAX_FIELD), None, number(fields[4], 2**128 - 1))
+    if len(fields) == 4 and fields[0] == "MARKET" and fields[2] == "SELL":
+        return Order(sequence, number(fields[1], MAX_ID), "SELL",
+                     number(fields[3], MAX_FIELD), None)
     if len(fields) != 5 or fields[0] != "LIMIT":
         raise ValueError("Syntax")
     owner = number(fields[1], MAX_ID)
@@ -86,15 +94,23 @@ class Reference:
         while order.remaining:
             eligible = (other for other in self.live
                         if other.side != order.side
-                        and sign * other.price <= sign * order.price)
+                        and (order.price is None or sign * other.price <= sign * order.price))
             maker = min(eligible, key=lambda o: (sign * o.price, o.id), default=None)
             if maker is None:
+                if order.price is None:
+                    return f"Expired({order.remaining}, NoLiquidity)"
                 self.live.append(order)
                 return f"Rested({order.remaining})"
             if maker.owner == order.owner:
                 return f"Expired({order.remaining}, SelfTrade)"
 
             size = min(maker.remaining, order.remaining)
+            if order.budget is not None:
+                cost = 5 * maker.price
+                size = min(size, order.budget // cost)
+                if not size:
+                    return f"Expired({order.remaining}, Budget)"
+                order.budget -= cost * size
             events.append(f"TRADE maker={maker.id} taker={order.id} "
                           f"lots={size} ticks={maker.price}")
             maker.remaining -= size

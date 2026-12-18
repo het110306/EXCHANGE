@@ -1,0 +1,188 @@
+[C1]
+>MARKET 1 SELL 3
+SIM #1
+Expired(3, NoLiquidity)
+BIDS -
+ASKS -
+>LIMIT 2 BUY 2 101
+SIM #2
+Rested(2)
+BIDS 101[#2:T2x2]
+ASKS -
+>LIMIT 3 BUY 1 100
+SIM #3
+Rested(1)
+BIDS 101[#2:T2x2] 100[#3:T3x1]
+ASKS -
+>MARKET 4 SELL 5
+SIM #4
+TRADE maker=2 taker=4 lots=2 ticks=101
+TRADE maker=3 taker=4 lots=1 ticks=100
+Expired(2, NoLiquidity)
+BIDS -
+ASKS -
+>CANCEL 4 4
+SIM #5
+Rejected(UnknownOrder)
+BIDS -
+ASKS -
+
+[C2]
+>LIMIT 11 SELL 4 2000
+SIM #1
+Rested(4)
+BIDS -
+ASKS 2000[#1:T11x4]
+>LIMIT 22 SELL 3 2000
+SIM #2
+Rested(3)
+BIDS -
+ASKS 2000[#1:T11x4,#2:T22x3]
+>MARKET 33 BUY 9 55000
+SIM #3
+TRADE maker=1 taker=3 lots=4 ticks=2000
+TRADE maker=2 taker=3 lots=1 ticks=2000
+Expired(4, Budget)
+BIDS -
+ASKS 2000[#2:T22x2]
+>CANCEL 22 2
+SIM #4
+Cancelled(2, 2)
+BIDS -
+ASKS -
+
+[C3]
+>LIMIT 11 SELL 4 2000
+SIM #1
+Rested(4)
+BIDS -
+ASKS 2000[#1:T11x4]
+>LIMIT 22 SELL 3 2000
+SIM #2
+Rested(3)
+BIDS -
+ASKS 2000[#1:T11x4,#2:T22x3]
+>MARKET 33 BUY 9 90000
+SIM #3
+TRADE maker=1 taker=3 lots=4 ticks=2000
+TRADE maker=2 taker=3 lots=3 ticks=2000
+Expired(2, NoLiquidity)
+BIDS -
+ASKS -
+
+[C4]
+>LIMIT 1 SELL 1 100
+SIM #1
+Rested(1)
+BIDS -
+ASKS 100[#1:T1x1]
+>LIMIT 2 SELL 2 101
+SIM #2
+Rested(2)
+BIDS -
+ASKS 100[#1:T1x1] 101[#2:T2x2]
+>MARKET 3 BUY 3 1509
+SIM #3
+TRADE maker=1 taker=3 lots=1 ticks=100
+TRADE maker=2 taker=3 lots=1 ticks=101
+Expired(1, Budget)
+BIDS -
+ASKS 101[#2:T2x1]
+>MARKET 3 BUY 2 505
+SIM #4
+TRADE maker=2 taker=4 lots=1 ticks=101
+Expired(1, NoLiquidity)
+BIDS -
+ASKS -
+
+[C5]
+>LIMIT 1 SELL 1 10
+SIM #1
+Rested(1)
+BIDS -
+ASKS 10[#1:T1x1]
+>LIMIT 2 SELL 1 11
+SIM #2
+Rested(1)
+BIDS -
+ASKS 10[#1:T1x1] 11[#2:T2x1]
+>MARKET 2 BUY 2 50
+SIM #3
+TRADE maker=1 taker=3 lots=1 ticks=10
+Expired(1, SelfTrade)
+BIDS -
+ASKS 11[#2:T2x1]
+>MARKET 3 BUY 1 54
+SIM #4
+Expired(1, Budget)
+BIDS -
+ASKS 11[#2:T2x1]
+
+[C6]
+>LIMIT 1 BUY 2 10
+SIM #1
+Rested(2)
+BIDS 10[#1:T1x2]
+ASKS -
+>MARKET 1 SELL 2
+SIM #2
+Expired(2, SelfTrade)
+BIDS 10[#1:T1x2]
+ASKS -
+>MARKET 2 SELL 2
+SIM #3
+TRADE maker=1 taker=3 lots=2 ticks=10
+Filled
+BIDS -
+ASKS -
+
+[C7]
+>MARKET 1 BUY 2 0
+SIM #1
+Rejected(ZeroValue)
+BIDS -
+ASKS -
+>MARKET 1 BUY 2
+SIM #2
+Rejected(Syntax)
+BIDS -
+ASKS -
+>MARKET 1 SELL 2 9
+SIM #3
+Rejected(Syntax)
+BIDS -
+ASKS -
+>MARKET 1 BUY 2 340282366920938463463374607431768211456
+SIM #4
+Rejected(OutOfRange)
+BIDS -
+ASKS -
+>MARKET 1 BUY 1 1
+SIM #5
+Expired(1, NoLiquidity)
+BIDS -
+ASKS -
+
+[C8]
+>LIMIT 1 SELL 2 100
+SIM #1
+Rested(2)
+BIDS -
+ASKS 100[#1:T1x2]
+>MARKET 2 BUY 2 1000
+SIM #2
+TRADE maker=1 taker=2 lots=2 ticks=100
+Filled
+BIDS -
+ASKS -
+>LIMIT 1 SELL 4294967295 4294967295
+SIM #3
+Rested(4294967295)
+BIDS -
+ASKS 4294967295[#3:T1x4294967295]
+>MARKET 2 BUY 4294967295 340282366920938463463374607431768211455
+SIM #4
+TRADE maker=3 taker=4 lots=4294967295 ticks=4294967295
+Filled
+BIDS -
+ASKS -

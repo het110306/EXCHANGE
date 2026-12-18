@@ -219,3 +219,22 @@ Use `CANCEL trader_id order_id`. A successful `Cancelled(3, 1)` removes one rema
 The Rust HashMap points from ID to side and price. Storing a deque offset would require updates when earlier orders leave. Instead, find the level and scan just that queue. An ordered removal preserves FIFO. Expected cost is O(log(P + 1) + Q) for P levels and Q orders at the target level. Only fully consumed or cancelled orders leave the index. Debug builds check the index against the queues after every command. The Python oracle scans its independent list.
 
 Try [B1](tests/cancel.txt). With three sellers offering two each, remove the middle seller. A buyer taking three must fill #1 for two then #3 for one. Cancelling #3 removes only its last lot. For every accepted order, original lots = filled + live + cancelled + expired. This checks order quantities. No financial balances are involved.
+
+## Phase 1C · Sweep the book under a budget
+
+Enter `MARKET trader_id SELL lots` or `MARKET trader_id BUY lots budget_paise`. Both use the same best-price and FIFO rules as limits. Market orders never join a queue. Rust's two market command variants make a missing buy budget or an extra sell budget impossible after parsing. A valid buy starts with NonZeroU128, while its working budget is a u128 because it may reach zero.
+
+At a maker price of p ticks and remaining budget B paise, take min(requested remainder, maker remainder, floor(B / (5p))) lots. Subtract exactly 5p times the fill. The product is bounded by 5 × (2³² − 1)², safely within u128. The engine caps the quotient by the requested size before converting to u32. Recompute at every new price.
+
+Try these commands in an empty session.
+
+```text
+LIMIT 1 SELL 1 100
+LIMIT 2 SELL 2 101
+MARKET 3 BUY 3 1509
+MARKET 3 BUY 2 505
+```
+
+The first buy pays 500 + 505 paise. Its remaining 504 cannot purchase the last lot, so one expires with Budget. The second buy takes that last lot and expires one with NoLiquidity. When several stops coincide, check completion, liquidity, self-trade and then budget in that order. C5 in [the market fixtures](tests/market.txt) exercises a self-cross when the remaining budget is already zero.
+
+The budget is a per-command simulated spending ceiling. A trader has no persistent cash or inventory balance yet.
