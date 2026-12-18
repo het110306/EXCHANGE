@@ -7,7 +7,7 @@ use exchange::Rejection;
 
 use crate::{parse, positive, print_report};
 
-fn unsigned<T: std::str::FromStr>(field: &str) -> Result<T, Rejection> {
+pub(crate) fn unsigned<T: std::str::FromStr>(field: &str) -> Result<T, Rejection> {
     if !field.bytes().all(|b| b.is_ascii_digit()) {
         return Err(Rejection::InvalidInteger);
     }
@@ -21,7 +21,7 @@ fn create(session: &mut FundedSession, fields: &[&str]) -> Result<(), Rejection>
     session.create(positive(id)?, unsigned(cash)?, unsigned(units)?, unsigned(basis)?)
 }
 
-fn show(value: Option<impl ToString>) -> String {
+pub(crate) fn show(value: Option<impl ToString>) -> String {
     value.map_or_else(|| "NA".to_string(), |v| v.to_string())
 }
 

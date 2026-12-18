@@ -5,11 +5,11 @@ use crate::accounts::{Account, Amount, Assets, Ledger, Trader};
 use crate::{Command, Disposition, Exchange, PAISE_PER_TICK, PriceTicks, Rejection,
             Report, SequenceExhausted, Side};
 
-fn obligation(side: Side, lots: u32, price: PriceTicks) -> Assets {
+fn obligation(side: Side, lots: u32, price: PriceTicks, tick: Amount) -> Assets {
     let units = Amount::from(lots);
     match side {
         Side::Buy => Assets {
-            cash: units * Amount::from(price.0.get()) * PAISE_PER_TICK,
+            cash: units * Amount::from(price.0.get()) * tick,
             units: 0,
         },
         Side::Sell => Assets { cash: 0, units },
@@ -36,7 +36,7 @@ impl FundedSession {
         if self.started {
             return Err(Rejection::AlreadyStarted);
         }
-        self.ledger.create(trader, cash, units, basis_ticks)
+        self.ledger.create(trader, cash, [(units, basis_ticks)], [PAISE_PER_TICK])
     }
 
     pub fn start(&mut self) -> Result<(), Rejection> {
@@ -70,90 +70,107 @@ impl FundedSession {
         // Only the candidate can see tentative fills. All errors advance the original
         // sequencer exactly once without copying tentative changes back.
         let mut candidate = self.clone();
-        let pending = match candidate.reserve(command) {
-            Ok(pending) => pending,
-            Err(error) => return self.book.process(Err(error)),
-        };
-        let report = candidate.book.process(Ok(command))?;
-        if let Disposition::Rejected(reason) = report.disposition {
-            return self.book.process(Err(reason));
+        let sequence = self.book.last_sequence.checked_add(1).ok_or(SequenceExhausted)?;
+        let result = execute(&mut candidate.ledger, &mut candidate.book, 0, PAISE_PER_TICK,
+                             sequence, command).and_then(|report| {
+            reconcile(&candidate.ledger, [(&candidate.book, PAISE_PER_TICK)])?;
+            Ok(report)
+        });
+        match result {
+            Ok(report) => {
+                if let Some(last) = report.trades.last() {
+                    candidate.mark = Some(last.price.0.get());
+                }
+                *self = candidate;
+                Ok(report)
+            }
+            Err(error) => self.book.process(Err(error)),
         }
-        if let Err(error) = candidate.finish(pending, &report, &self.book) {
-            return self.book.process(Err(error));
-        }
-        *self = candidate;
-        Ok(report)
     }
+}
 
-    fn reserve(&mut self, command: Command) -> Result<Pending, Rejection> {
-        let (owner, side, initial, limit) = match command {
-            Command::Limit(o) => (
-                o.trader, o.side, obligation(o.side, o.lots.0.get(), o.limit), Some(o.limit),
-            ),
-            Command::MarketBuy { trader, budget_paise, .. } => {
-                (trader, Side::Buy, Assets { cash: budget_paise.get(), units: 0 }, None)
-            }
-            Command::MarketSell { trader, lots } => {
-                (trader, Side::Sell, Assets { cash: 0, units: lots.0.get().into() }, None)
-            }
-            Command::Cancel { trader, target } => {
-                self.ledger.get_mut(trader)?;
-                return Ok(Pending::Cancel { owner: trader, target: target.get() });
-            }
-        };
-        self.ledger.get_mut(owner)?.reserve(initial)?;
-        Ok(Pending::Order { owner, side, initial, limit })
+// The caller owns a private candidate and commits only after cross-book reconciliation.
+pub(crate) fn execute<const N: usize>(
+    ledger: &mut Ledger<N>, book: &mut Exchange, index: usize,
+    tick: Amount, sequence: u64, command: Command,
+) -> Result<Report, Rejection> {
+    let pending = reserve(ledger, index, tick, command)?;
+    let old_level = match pending {
+        Pending::Cancel { target, .. } => book.live.get(&target).copied(),
+        _ => None,
+    };
+    let report = book.process_at(sequence, tick, Ok(command));
+    if let Disposition::Rejected(reason) = report.disposition {
+        return Err(reason);
     }
-
-    fn finish(&mut self, pending: Pending, report: &Report, before: &Exchange)
-        -> Result<(), Rejection>
-    {
-        let (owner, side, initial, limit) = match pending {
-            Pending::Order { owner, side, initial, limit } => (owner, side, initial, limit),
-            Pending::Cancel { owner, target } => {
-                let Disposition::Cancelled { lots, .. } = report.disposition else {
-                    return Err(Rejection::InconsistentLedger);
-                };
-                let &(side, price) = before.live.get(&target).ok_or(Rejection::InconsistentLedger)?;
-                self.ledger.get_mut(owner)?.release(obligation(side, lots, price))?;
-                return self.reconcile();
-            }
-        };
-        // Maker holds are consumed at the maker price. Refund only the unused
-        // portion of this incoming hold, preserving all unrelated live orders.
-        let mut committed = Assets::default();
-        for trade in &report.trades {
-            let (buyer, seller) = match side {
-                Side::Buy => (owner, trade.maker_trader),
-                Side::Sell => (trade.maker_trader, owner),
+    let (owner, side, initial, limit) = match pending {
+        Pending::Order { owner, side, initial, limit } => (owner, side, initial, limit),
+        Pending::Cancel { owner, .. } => {
+            let Disposition::Cancelled { lots, .. } = report.disposition else {
+                return Err(Rejection::InconsistentLedger);
             };
-            let ticks = trade.price.0.get();
-            self.ledger.settle(buyer, seller, trade.lots, ticks)?;
-            committed.add(obligation(side, trade.lots, trade.price))?;
-            self.mark = Some(ticks);
+            let (side, price) = old_level.ok_or(Rejection::InconsistentLedger)?;
+            ledger.get_mut(owner)?.release(index, obligation(side, lots, price, tick))?;
+            return Ok(report);
         }
-        if let Disposition::Rested(lots) = report.disposition {
-            committed.add(obligation(side, lots, limit.ok_or(Rejection::InconsistentLedger)?))?;
-        }
-        self.ledger.get_mut(owner)?.release(Assets {
-            cash: initial.cash.checked_sub(committed.cash).ok_or(Rejection::InconsistentLedger)?,
-            units: initial.units.checked_sub(committed.units).ok_or(Rejection::InconsistentLedger)?,
-        })?;
-        self.reconcile()
+    };
+    let mut committed = Assets::default();
+    for trade in &report.trades {
+        let (buyer, seller) = match side {
+            Side::Buy => (owner, trade.maker_trader),
+            Side::Sell => (trade.maker_trader, owner),
+        };
+        let unit_paise = Amount::from(trade.price.0.get()) * tick;
+        ledger.settle(index, buyer, seller, trade.lots, unit_paise)?;
+        committed.add(obligation(side, trade.lots, trade.price, tick))?;
     }
+    if let Disposition::Rested(lots) = report.disposition {
+        committed.add(obligation(side, lots, limit.ok_or(Rejection::InconsistentLedger)?, tick))?;
+    }
+    ledger.get_mut(owner)?.release(index, Assets {
+        cash: initial.cash.checked_sub(committed.cash).ok_or(Rejection::InconsistentLedger)?,
+        units: initial.units.checked_sub(committed.units).ok_or(Rejection::InconsistentLedger)?,
+    })?;
+    Ok(report)
+}
 
-    fn reconcile(&self) -> Result<(), Rejection> {
-        let mut holds: BTreeMap<Trader, Assets> = BTreeMap::new();
-        for (side, levels) in [(Side::Buy, self.book.bids()), (Side::Sell, self.book.asks())] {
+fn reserve<const N: usize>(ledger: &mut Ledger<N>, index: usize, tick: Amount, command: Command)
+    -> Result<Pending, Rejection>
+{
+    let (owner, side, initial, limit) = match command {
+        Command::Limit(o) => (
+            o.trader, o.side, obligation(o.side, o.lots.0.get(), o.limit, tick), Some(o.limit),
+        ),
+        Command::MarketBuy { trader, budget_paise, .. } => {
+            (trader, Side::Buy, Assets { cash: budget_paise.get(), units: 0 }, None)
+        }
+        Command::MarketSell { trader, lots } => {
+            (trader, Side::Sell, Assets { cash: 0, units: lots.0.get().into() }, None)
+        }
+        Command::Cancel { trader, target } => {
+            ledger.get_mut(trader)?;
+            return Ok(Pending::Cancel { owner: trader, target: target.get() });
+        }
+    };
+    ledger.get_mut(owner)?.reserve(index, initial)?;
+    Ok(Pending::Order { owner, side, initial, limit })
+}
+
+pub(crate) fn reconcile<const N: usize>(ledger: &Ledger<N>, books: [(&Exchange, Amount); N])
+    -> Result<(), Rejection>
+{
+    let mut holds: BTreeMap<Trader, [Assets; N]> = BTreeMap::new();
+    for (i, (book, tick)) in books.into_iter().enumerate() {
+        for (side, levels) in [(Side::Buy, book.bids()), (Side::Sell, book.asks())] {
             for (&price, queue) in levels {
                 for order in queue {
-                    holds.entry(order.trader).or_default()
-                        .add(obligation(side, order.remaining, price))?;
+                    let owner = holds.entry(order.trader).or_insert([Assets::default(); N]);
+                    owner[i].add(obligation(side, order.remaining, price, tick))?;
                 }
             }
         }
-        self.ledger.reconcile(holds)
     }
+    ledger.reconcile(holds)
 }
 
 #[cfg(test)]

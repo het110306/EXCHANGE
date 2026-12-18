@@ -1,4 +1,6 @@
 mod journal;
+mod multi_cli;
+use exchange::multi::MultiSession;
 use journal::Journal;
 use exchange::funded::FundedSession;
 mod funded_cli;
@@ -82,7 +84,12 @@ fn print_levels(
 }
 
 fn print_report(out: &mut impl Write, report: Report, book: &Exchange) -> io::Result<()> {
-    writeln!(out, "SIM #{}", report.sequence)?;
+    print_events(out, report, "SIM")?;
+    print_book(out, book)
+}
+
+fn print_events(out: &mut impl Write, report: Report, symbol: &str) -> io::Result<()> {
+    writeln!(out, "{symbol} #{}", report.sequence)?;
     for trade in report.trades {
         writeln!(
             out, "TRADE maker={} taker={} lots={} ticks={}",
@@ -98,6 +105,10 @@ fn print_report(out: &mut impl Write, report: Report, book: &Exchange) -> io::Re
         Disposition::ExpiredBudget(lots) => writeln!(out, "Expired({lots}, Budget)")?,
         Disposition::Rejected(reason) => writeln!(out, "Rejected({reason:?})")?,
     }
+    Ok(())
+}
+
+fn print_book(out: &mut impl Write, book: &Exchange) -> io::Result<()> {
     print_levels(out, "BIDS", book.bids(), Side::Buy)?;
     print_levels(out, "ASKS", book.asks(), Side::Sell)
 }
@@ -105,12 +116,14 @@ fn print_report(out: &mut impl Write, report: Report, book: &Exchange) -> io::Re
 enum Session {
     Matching(Exchange),
     Funded(FundedSession),
+    Multi(MultiSession),
 }
 
 impl Session {
     fn new(mode: &str) -> io::Result<Self> {
         match mode {
             "matching" => Ok(Self::Matching(Exchange::default())),
+            "multi" => Ok(Self::Multi(MultiSession::default())),
             "funded" => Ok(Self::Funded(FundedSession::default())),
             _ => Err(io::Error::other("unknown session mode")),
         }
@@ -119,6 +132,7 @@ impl Session {
     fn mode(&self) -> &'static str {
         match self {
             Self::Matching(_) => "matching",
+            Self::Multi(_) => "multi",
             Self::Funded(_) => "funded",
         }
     }
@@ -126,6 +140,7 @@ impl Session {
     fn canonical(&self) -> String {
         match self {
             Self::Matching(book) => book.canonical(),
+            Self::Multi(session) => session.canonical(),
             Self::Funded(session) => session.canonical(),
         }
     }
@@ -137,6 +152,7 @@ impl Session {
                     .map_err(|_| io::Error::other("SequenceExhausted"))?;
                 print_report(out, report, book)
             }
+            Self::Multi(session) => multi_cli::handle(session, line, out),
             Self::Funded(session) => funded_cli::handle(session, line, out),
         }
     }
@@ -159,6 +175,7 @@ fn main() -> io::Result<()> {
         _ => {
             let (mode, rest) = match args.as_slice() {
                 [flag, rest @ ..] if flag == "--funded" => ("funded", rest),
+                [flag, rest @ ..] if flag == "--multi" => ("multi", rest),
                 rest => ("matching", rest),
             };
             let session = Session::new(mode)?;
@@ -166,7 +183,7 @@ fn main() -> io::Result<()> {
                 [] => None,
                 [flag, path] if flag == "--record" => Some(Journal::create(path.as_ref(), &session)?),
                 _ => return Err(io::Error::other(
-                    "usage: exchange [--funded] [--record FILE] | --replay FILE | --resume FILE")),
+                    "usage: exchange [--funded|--multi] [--record FILE] | --replay FILE | --resume FILE")),
             };
             (session, log)
         }

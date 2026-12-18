@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phase 3 verified.** Use `--funded` for simulated accounts, risk checks, settlement and FIFO P&L. [Run the demo](LEARNING.md#run-the-funded-demo). Target V1 date is 23 December 2026. All values are simulated.
+**Phases 3 and 4 verified.** [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -120,7 +120,7 @@ Each milestone requires its own tests and a matching extension of the Python ora
 | [x] | 3A · Replay | Capture initial state and command history. Replay 100 seeds × 1,000 commands, comparing exact ordered results and canonical state with Python. Verify duplicate request handling once explicit request IDs are introduced. |
 | [x] | 3B · Baseline | Report reproducible local throughput and latency distributions separately for the core and CLI. Document compiler settings, workloads, command counts, repetitions and variability. |
 
-After these gates, plan multi-instrument support, recovery, the network gateway and web terminal in that order. See the [long-term phases](PROJECT_PLAN.md#5-learning-roadmap-and-release-gates). The simulator remains local and uses simulated money throughout.
+After the Phase 4 gate, the network gateway and terminal remain separate future work. See the [long-term phases](PROJECT_PLAN.md#5-learning-roadmap-and-release-gates). The simulator remains local and uses simulated money throughout.
 
 ### Phase 1B verification
 
@@ -211,3 +211,22 @@ Funded input SHA-256 including setup and inspections, Python 3.9.6, was `56fbd98
 - [x] [Measured workstation baseline](benchmarks/README.md) with the full-copy design unchanged. Release benchmark data covers core orders, isolated clone plus destruction, and serial CLI round trips with and without durable recording.
 
 Build the release binary, then run `python3 tests/replay.py` and `python3 tests/replay.py --campaign`.
+
+## Phase 4 · Synthetic instruments and shared risk · 19 December 2026
+
+- [x] ALPHA, BETA and GAMMA have separate FIFO books, marks and ordered execution histories. Unit tick sizes are 5, 10 and 1 simulated paise respectively.
+- [x] One sequencer and one cash balance per trader cover all symbols. Independent inventory, cost lots and sell holds reconcile to each instrument's opening supply.
+- [x] Test overlapping buys, cancel on the wrong book, reuse of proceeds, independent marks, partial release, self-crosses, maximum inventory and missing valuations.
+- [x] Verify restart and replay across active orders, history, marks, accounts and aggregate P&L. The 13-record [multi demo](examples/multi.txt) reproduced stdout and its final state 4c354efd8b282f16 and chain 402a81fecf6bfc1d. The original [Phase 3 V1 fixture](tests/phase3-v1.log) also verified unchanged.
+- [x] 38 Rust tests per profile and 19 fixed Python tests/groups passed. Repeated both earlier 100,000-command campaigns and the 100,000-record replay check. See [verification commands](README.md#verify).
+
+[The multi-instrument campaign](tests/verify_multi.py) ran seeds 2000–2099 with six funded accounts per session and 1,000 trading requests per seed, excluding setup and inspection. The input SHA-256 including inspection commands was `6c1b7c1e089556defb4d322f1c1abe03e7eb8df1353fa544051dbda2b57e203a`. Each debug and release report, all books, portfolio snapshots and final histories matched the independent Python model. No global cash, per-symbol inventory, hold or equity discrepancies.
+
+| Synthetic symbol | Trades |
+|---|---:|
+| ALPHA | 13,670 |
+| BETA | 11,752 |
+| GAMMA | 14,091 |
+| Total | 39,513 |
+
+5,474 trading requests failed the cash check and 5,724 failed the inventory check as expected. These are simulated test workloads. The benchmark table describes the earlier single-instrument Phase 3 build. No networking, frontend or autonomous trading agents have been implemented.

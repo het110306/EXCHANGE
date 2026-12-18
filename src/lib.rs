@@ -2,6 +2,7 @@
 
 pub mod accounts;
 pub mod funded;
+pub mod multi;
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::num::{NonZeroU32, NonZeroU64, NonZeroU128};
@@ -39,7 +40,7 @@ pub enum Command {
 // A market buy can spend its last paise, so its working budget may be zero.
 enum Terms {
     Limit(Side, PriceTicks),
-    MarketBuy { unspent: u128 },
+    MarketBuy { unspent: u128, tick: u128 },
     MarketSell,
 }
 
@@ -73,6 +74,7 @@ pub enum Rejection {
     AlreadyStarted,
     DuplicateAccount,
     UnknownAccount,
+    UnknownInstrument,
     InvalidBasis,
     InsufficientFunds,
     InsufficientInventory,
@@ -132,6 +134,12 @@ impl Exchange {
         command: Result<Command, Rejection>,
     ) -> Result<Report, SequenceExhausted> {
         let sequence = self.last_sequence.checked_add(1).ok_or(SequenceExhausted)?;
+        Ok(self.process_at(sequence, PAISE_PER_TICK, command))
+    }
+
+    // A venue assigns one sequence across all books. It may skip numbers in this book.
+    fn process_at(&mut self, sequence: u64, tick: u128, command: Result<Command, Rejection>) -> Report {
+        debug_assert!(sequence > self.last_sequence);
         self.last_sequence = sequence;
         let mut trades = Vec::new();
         let disposition = match command {
@@ -139,7 +147,7 @@ impl Exchange {
                 sequence, order.trader, order.lots, Terms::Limit(order.side, order.limit), &mut trades,
             ),
             Ok(Command::MarketBuy { trader, lots, budget_paise }) => self.match_order(
-                sequence, trader, lots, Terms::MarketBuy { unspent: budget_paise.get() }, &mut trades,
+                sequence, trader, lots, Terms::MarketBuy { unspent: budget_paise.get(), tick }, &mut trades,
             ),
             Ok(Command::MarketSell { trader, lots }) => {
                 self.match_order(sequence, trader, lots, Terms::MarketSell, &mut trades)
@@ -148,7 +156,7 @@ impl Exchange {
             Err(reason) => Disposition::Rejected(reason),
         };
         debug_assert!(self.index_consistent());
-        Ok(Report { sequence, trades, disposition })
+        Report { sequence, trades, disposition }
     }
 
     fn index_consistent(&self) -> bool {
@@ -236,9 +244,9 @@ impl Exchange {
 
             // The minimum bounds both subtractions. A partial maker never moves.
             let mut lots = incoming.remaining.min(maker.remaining);
-            if let Terms::MarketBuy { unspent } = &mut terms {
-                // At most 5 * u32::MAX² paise per fill. Cap before narrowing.
-                let unit_cost = u128::from(price.0.get()) * PAISE_PER_TICK;
+            if let Terms::MarketBuy { unspent, tick } = &mut terms {
+                // At most 10 * u32::MAX² paise per fill. Cap before narrowing.
+                let unit_cost = u128::from(price.0.get()) * *tick;
                 let affordable = *unspent / unit_cost;
                 if affordable == 0 {
                     return Disposition::ExpiredBudget(incoming.remaining);

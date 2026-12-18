@@ -64,6 +64,12 @@ class Recovery(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "session"
 
+    def test_phase3_funded_compatibility(self):
+        replay = cli("--replay", ROOT / "tests/phase3-v1.log")
+        self.assertEqual(replay.stderr, b"records=10 state=fd246fbee25aaf94 chain=801b8f9f7daf2059\n")
+        data = (ROOT / "examples/funded.txt").read_bytes()
+        self.assertEqual(replay.stdout, cli("--funded", data=data).stdout)
+
     def test_funded_restart_and_continue(self):
         data = (ROOT / "examples/funded.txt").read_bytes()
         first, last = data.split(b"CANCEL", 1)

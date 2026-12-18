@@ -56,7 +56,8 @@ def parse(sequence, line):
 
 
 class Reference:
-    def __init__(self):
+    def __init__(self, tick_paise=5):
+        self.tick_paise = tick_paise
         self.sequence = 0
         self.live = []
 
@@ -106,7 +107,7 @@ class Reference:
 
             size = min(maker.remaining, order.remaining)
             if order.budget is not None:
-                cost = 5 * maker.price
+                cost = self.tick_paise * maker.price
                 size = min(size, order.budget // cost)
                 if not size:
                     return f"Expired({order.remaining}, Budget)"

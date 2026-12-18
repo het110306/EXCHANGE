@@ -350,3 +350,27 @@ A process kill after a successful acknowledgement preserves the synced record un
 ### Measuring the transaction cost
 
 [Benchmark methods and measured results](benchmarks/README.md) distinguish orders per elapsed second from individual call latencies. P99 uses the sorted observation at rank ceil(0.99 × count). Clone plus drop measures the price of keeping a rollback copy in isolation. The single-order clock control matters for very fast calls. Do not infer queueing behavior from a serial driver.
+
+## Phase 4 · Separate books, shared purchasing power
+
+The demonstration universe consists of three synthetic instruments in the same simulated currency. ALPHA trades in 5-paise ticks, BETA in 10-paise ticks and GAMMA in 1-paise ticks. Each lot is one unit. [Run the demonstration](README.md#run) and inspect [its command stream](examples/multi.txt).
+
+### One sequencer and one ledger
+
+A resting buy for q lots of symbol s at p ticks commits q × p × tick_paise(s). Sum these commitments over every live bid belonging to a trader. Subtract the result from that trader's total cash to find available cash. In contrast, a sell reserves only units of its own instrument. No amount of ALPHA stock can deliver a BETA sale.
+
+Trader 1 starts with 20,000 paise. A bid for one ALPHA at 2000 ticks holds 10,000. Two BETA at 800 ticks need 16,000, so request #2 fails. One BETA at the same price needs 8,000 and can rest as #3. The two live bids now lock 18,000 paise. A single writer checks and commits in global sequence order, even though the price queues and marks are separate. Requests #1 and #3 can coexist without double spending.
+
+[The generic ledger](src/accounts.rs) uses Rust's const generics. Ledger<1> and Ledger<3> share reserve, settlement and reconciliation logic. There is one cash balance per trader and one FIFO position per symbol. Fixed arrays make the instrument set explicit and bounded. Changing the universe requires a code and schema decision. [The venue](src/multi.rs) routes requests to one book and commits the copied state only after every book's commitments reconcile. Per-symbol execution history retains global maker and taker IDs, lots and ticks. The last trade on that symbol alone determines its mark.
+
+### Portfolio arithmetic
+
+For each instrument, marked value is (available + held units) × last ticks × tick value. Unrealized P&L equals marked value less remaining FIFO cost. Realized P&L is the sum of realized gains across the separate acquisition queues. Equity is total cash counted **once**, plus all marked values. A missing mark on an open position makes combined unrealized P&L and equity unknown. Flat unmarked positions contribute zero. Commands and rejects on another book do not change the mark.
+
+Check trader 2 after the demo. Proceeds are 10,000 + 8,000 + 1,900 = 19,900 paise. Disposed costs are 9,000 + 7,000 + 1,500 = 17,500, giving 2,400 realized. Remaining units are worth 29,900 with a 26,500 basis, giving 3,400 unrealized. Equity is 49,800. All amounts are simulated.
+
+### Verification and limits
+
+Global cash must equal the starting total. For each of the three instruments separately, the sum of all available and reserved units must equal that symbol's starting supply. A sum across symbols could conceal a transfer into the wrong asset. [The Python reference](tests/multi_reference.py) uses flat lists, derives holds independently and prices the newest unsold acquisitions. [The transcript audit](tests/verify_multi.py) independently reconstructs obligations from all three printed books and checks the portfolio identity after each request.
+
+The multi journal stores the same V1 event envelope with a multi header. Its state hash includes the metadata, global sequence, books, trade histories, endowments and FIFO ledger. The compatibility fixture [recorded before the refactor](tests/phase3-v1.log) guards the single-instrument format. Retaining the complete history in the transaction copy and checksumming it per record makes long sessions increasingly costly. The Phase 3 figures apply to the earlier single-instrument build.
