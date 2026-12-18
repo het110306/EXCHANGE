@@ -3,6 +3,7 @@
 pub mod accounts;
 pub mod funded;
 pub mod multi;
+pub mod journal;
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::num::{NonZeroU32, NonZeroU64, NonZeroU128};

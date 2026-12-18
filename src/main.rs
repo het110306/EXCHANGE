@@ -1,7 +1,6 @@
-mod journal;
 mod multi_cli;
 use exchange::multi::MultiSession;
-use journal::Journal;
+use exchange::journal::{Journal, Recorded};
 use exchange::funded::FundedSession;
 mod funded_cli;
 
@@ -119,7 +118,7 @@ enum Session {
     Multi(MultiSession),
 }
 
-impl Session {
+impl Recorded for Session {
     fn new(mode: &str) -> io::Result<Self> {
         match mode {
             "matching" => Ok(Self::Matching(Exchange::default())),
@@ -164,7 +163,7 @@ fn main() -> io::Result<()> {
     let (mut session, mut log) = match args.as_slice() {
         [flag, path] if flag == "--replay" || flag == "--resume" => {
             let resume = flag == "--resume";
-            let (session, journal) = Journal::open(path.as_ref(), resume, &mut out)?;
+            let (session, journal) = Journal::open::<Session>(path.as_ref(), resume, &mut out)?;
             if !resume {
                 out.flush()?;
                 journal.summary(&session);

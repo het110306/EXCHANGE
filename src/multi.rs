@@ -84,6 +84,11 @@ impl MultiSession {
         Ok(())
     }
 
+    /// Last processed trading command, including risk rejections. Reads do not advance it.
+    pub fn sequence(&self) -> u64 {
+        self.sequence
+    }
+
     pub fn book(&self, symbol: Instrument) -> &Exchange {
         &self.markets[symbol as usize].book
     }

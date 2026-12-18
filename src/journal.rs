@@ -3,7 +3,14 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use crate::Session;
+/// Adapters define deterministic inputs, outputs and the canonical state to verify.
+/// A mode must reject incompatible headers before recovery can repair a tail.
+pub trait Recorded: Sized {
+    fn new(mode: &str) -> io::Result<Self>;
+    fn mode(&self) -> &'static str;
+    fn canonical(&self) -> String;
+    fn handle(&mut self, input: &str, out: &mut impl Write) -> io::Result<()>;
+}
 
 fn invalid(reason: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, reason.into())
@@ -46,7 +53,7 @@ pub struct Journal {
 }
 
 impl Journal {
-    pub fn create(path: &Path, session: &Session) -> io::Result<Self> {
+    pub fn create(path: &Path, session: &impl Recorded) -> io::Result<Self> {
         let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
         file.try_lock()?;
         let header = format!("EXCHANGE/1 {}\n", session.mode());
@@ -57,7 +64,7 @@ impl Journal {
         Ok(Self { file, count: 0, chain: checksum(header.as_bytes()) })
     }
 
-    fn row(&self, input: &str, events: &[u8], session: &Session) -> (String, u64) {
+    fn row(&self, input: &str, events: &[u8], session: &impl Recorded) -> (String, u64) {
         let state = checksum(session.canonical().as_bytes());
         let body = format!("V1 {} {:016x} {state:016x} {} {}",
                            self.count + 1, self.chain, hex(input.as_bytes()), hex(events));
@@ -65,7 +72,7 @@ impl Journal {
         (format!("{body} {hash:016x}\n"), hash)
     }
 
-    pub fn append(&mut self, input: &str, events: &[u8], session: &Session) -> io::Result<()> {
+    pub fn append(&mut self, input: &str, events: &[u8], session: &impl Recorded) -> io::Result<()> {
         let (row, hash) = self.row(input, events, session);
         self.file.write_all(row.as_bytes())?;
         self.file.sync_all()?;
@@ -74,12 +81,12 @@ impl Journal {
         Ok(())
     }
 
-    pub fn summary(&self, session: &Session) {
+    pub fn summary(&self, session: &impl Recorded) {
         eprintln!("records={} state={:016x} chain={:016x}", self.count,
                   checksum(session.canonical().as_bytes()), self.chain);
     }
 
-    pub fn open(path: &Path, resume: bool, out: &mut impl Write) -> io::Result<(Session, Self)> {
+    pub fn open<S: Recorded>(path: &Path, resume: bool, out: &mut impl Write) -> io::Result<(S, Self)> {
         let mut reader = BufReader::new(OpenOptions::new().read(true).write(resume).open(path)?);
         if resume {
             reader.get_ref().try_lock()?;
@@ -90,7 +97,7 @@ impl Journal {
         reader.read_line(&mut header)?;
         let mode = header.strip_prefix("EXCHANGE/1 ").and_then(|s| s.strip_suffix('\n'))
             .ok_or_else(|| invalid("unsupported or damaged journal header"))?;
-        let mut session = Session::new(mode)?;
+        let mut session = S::new(mode)?;
         let mut count = 0u64;
         let mut chain = checksum(header.as_bytes());
         let mut good = header.len() as u64;
@@ -135,6 +142,11 @@ impl Journal {
             good += row.len() as u64;
         }
         let mut file = reader.into_inner();
+        // A complete row could have survived a kill just before its original sync.
+        // Make recovered results durable before serving any duplicate requests.
+        if resume {
+            file.sync_all()?;
+        }
         file.seek(SeekFrom::End(0))?;
         Ok((session, Self { file, count, chain }))
     }
