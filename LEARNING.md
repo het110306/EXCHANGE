@@ -374,3 +374,25 @@ Check trader 2 after the demo. Proceeds are 10,000 + 8,000 + 1,900 = 19,900 pais
 Global cash must equal the starting total. For each of the three instruments separately, the sum of all available and reserved units must equal that symbol's starting supply. A sum across symbols could conceal a transfer into the wrong asset. [The Python reference](tests/multi_reference.py) uses flat lists, derives holds independently and prices the newest unsold acquisitions. [The transcript audit](tests/verify_multi.py) independently reconstructs obligations from all three printed books and checks the portfolio identity after each request.
 
 The multi journal stores the same V1 event envelope with a multi header. Its state hash includes the metadata, global sequence, books, trade histories, endowments and FIFO ledger. The compatibility fixture [recorded before the refactor](tests/phase3-v1.log) guards the single-instrument format. Retaining the complete history in the transaction copy and checksumming it per record makes long sessions increasingly costly. The Phase 3 figures apply to the earlier single-instrument build.
+
+## Phase 5 · From a CLI to concurrent clients
+
+### Order entry and market data
+
+An order entry channel answers a private question, “What happened to my instruction?” A market data feed answers a shared question, “What changed in the market?” This is the distinction between a venue's execution reports and its depth feed. Our simulator uses one local process for both. Private balances and live order lists belong only to the authenticated account. A public price level reveals total size, without the identity of each owner.
+
+A socket can spend most of its lifetime waiting for bytes. Async tasks can yield while waiting, so many clients can share a runtime. They never own a writable reference to the venue. A bounded FIFO channel moves requests to a single dedicated OS thread, which can also wait on disk without blocking socket tasks. One reply channel carries each result. The advantage over a lock around each symbol is that risk checks and the shared cash transfer have one ordering across **all** books. The cost is head-of-line blocking, especially during a disk sync.
+
+Imagine two bids each requiring 60,000 paise against 100,000 available. Either can win the race. Once one reserves 60,000, the other sees 40,000 and must fail. Arrival timestamps cannot decide the race reliably. Queue order does. For a backlog of k requests and service rate r commands/s, the approximate extra wait is k/r seconds under steady service. A full queue rejects new work before sequencing it. Bounding the queue limits pending commands, not the number of open sockets or the size of a long session.
+
+### The lost acknowledgement
+
+Consider a committed order #17. The server has synced its result but the connection drops before the client reads it. A timeout cannot tell the client whether it owns an order. Retry the **same** payload with the same client request ID. The sequencer indexes (account, request ID) and returns the stored outcome. Conflicting reuse is an error. Store rejections too. Otherwise, a refused bid retried after a deposit of sale proceeds could unexpectedly become live.
+
+A hash lookup costs expected O(1) and the index costs O(R) entries for R distinct requests plus the results. The durable journal binds the input and acknowledgement in one record. Replaying that record rebuilds the index alongside the engine. There is no second file whose last write could be ahead or behind. Without persistence, restarting loses both trading state and this protection.
+
+### Reconstructing depth
+
+The snapshot at sequence S and subscription to subsequent updates must be taken together. If we read the book and only later subscribe, a fill in between could vanish from the client's view. The single writer can perform both operations between commands. Each update has the next sequence and absolute quantities at changed prices. For example, 7 lots at 100 ticks followed by a fill of 3 yields a replacement size of 4. Size zero deletes the level. Keep quantities as integers even when drawing a chart.
+
+**Checkpoint.** Your snapshot says 40. You receive 41, then 43. Can you apply 43 because its quantities are absolute? No. Update 42 might have removed a different price. Discard the incomplete view, obtain a fresh snapshot and continue from its successor. This also lets the server bound feed memory and disconnect or resynchronize slow consumers without blocking the book.
