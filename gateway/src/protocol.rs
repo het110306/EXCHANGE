@@ -75,21 +75,21 @@ pub fn trade(maker: u64, taker: u64, lots: u32, ticks: u32) -> Value {
            "lots":lots.to_string(), "ticks":ticks.to_string()})
 }
 
-pub fn receipt(report: Report, symbol: Instrument, id: &str) -> Value {
+pub fn receipt(report: &Report, symbol: Instrument, id: &str) -> Value {
     use Disposition::*;
     let trades: Vec<_> = report.trades.iter()
         .map(|t| trade(t.maker, t.taker, t.lots, t.price.0.get())).collect();
     let mut out = json!({"sequence":report.sequence.to_string(), "request_id":id,
                          "symbol":symbol.symbol(), "trades":trades});
-    let (status, lots) = match report.disposition {
+    let (status, lots) = match &report.disposition {
         Filled => ("filled", 0),
-        Rested(q) => ("rested", q),
-        ExpiredSelfTrade(q) => ("expired_self_trade", q),
-        ExpiredBudget(q) => ("expired_budget", q),
-        ExpiredNoLiquidity(q) => ("expired_no_liquidity", q),
+        Rested(q) => ("rested", *q),
+        ExpiredSelfTrade(q) => ("expired_self_trade", *q),
+        ExpiredBudget(q) => ("expired_budget", *q),
+        ExpiredNoLiquidity(q) => ("expired_no_liquidity", *q),
         Cancelled { target, lots } => {
             out["order_id"] = json!(target.to_string());
-            ("cancelled", lots)
+            ("cancelled", *lots)
         }
         Rejected(reason) => {
             out["error"] = json!({"code":format!("{reason:?}")});

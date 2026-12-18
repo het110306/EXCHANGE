@@ -12,6 +12,8 @@ use tokio::sync::{broadcast, mpsc, oneshot};
 use crate::protocol::{account, portfolio, market, snapshot};
 use crate::session::{Entry, Lookup, Session};
 use crate::venue::Depth;
+use crate::agents::Lab;
+use exchange::{Command, multi::Instrument};
 
 const CAPACITY: usize = 128;
 const RETAIN: usize = 64;
@@ -25,6 +27,7 @@ pub struct Queue {
 
 pub struct Writer {
     pub session: Session,
+    pub lab: Option<Lab>,
     log: Option<Journal>,
     feeds: HashMap<Trader, broadcast::Sender<Arc<str>>>,
     duplicates: u64,
@@ -43,12 +46,25 @@ impl Queue {
         let (tx, mut rx) = mpsc::channel::<Job>(CAPACITY);
         std::thread::Builder::new().name("sequencer".into()).spawn(move || {
             let mut writer = Writer::new(session, log);
-            while let Some(job) = rx.blocking_recv() {
-                if let Err(error) = job(&mut writer) {
-                    eprintln!("sequencer stopped, recovery required: {error}");
-                    break;
+            // A single deadline, no queued timer messages and no catch-up burst.
+            // The dedicated runtime keeps sync_all and matching off the HTTP executor.
+            let runtime=tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+            runtime.block_on(async {
+                loop {
+                    let result = if let Some(due)=writer.lab.as_ref().and_then(Lab::deadline) {
+                        tokio::select! {
+                            job=rx.recv()=>match job {Some(f)=>f(&mut writer),None=>break},
+                            _=tokio::time::sleep_until(due.into())=>writer.advance(),
+                        }
+                    } else {
+                        match rx.recv().await {Some(f)=>f(&mut writer),None=>break}
+                    };
+                    if let Err(error)=result {
+                        eprintln!("sequencer stopped, recovery required: {error}");
+                        break;
+                    }
                 }
-            }
+            });
         })?;
         Ok(Self { tx, full: Arc::default() })
     }
@@ -82,10 +98,11 @@ pub struct Feed {
 }
 
 impl Writer {
-    fn new(session: Session, log: Option<Journal>) -> Self {
-        let feeds = session.engine.traders().map(|t| (t, broadcast::channel(RETAIN).0)).collect();
+    pub(crate) fn new(session: Session, log: Option<Journal>) -> Self {
+        let lab=(session.engine.traders().count()>2).then(Lab::idle);
+        let feeds = session.engine.traders().take(2).map(|t| (t, broadcast::channel(RETAIN).0)).collect();
         let initial_seq = session.engine.sequence();
-        Self { session, log, feeds, duplicates: 0, conflicts: 0, gaps: 0,
+        Self { session, lab, log, feeds, duplicates: 0, conflicts: 0, gaps: 0,
                started: Instant::now(), initial_seq, service_ns: 0 }
     }
 
@@ -107,11 +124,33 @@ impl Writer {
             }
             Lookup::New => {}
         }
+        self.execute(entry.key.0, entry.symbol, entry.command, Some(entry)).map(Ok)
+    }
+
+    pub(crate) fn automated(&mut self, owner: Trader, symbol: Instrument, cmd: Command) -> io::Result<()> {
+        assert!(self.lab.is_some() && self.log.is_none() && owner.get()>=3);
+        self.execute(owner,symbol,cmd,None).map(|_|())
+    }
+
+    fn execute(&mut self, owner:Trader, symbol:Instrument, cmd:Command, manual:Option<Entry>)
+        -> io::Result<Value>
+    {
         let started = Instant::now();
-        let symbol = entry.symbol;
         let before = self.feeds.values().any(|tx| tx.receiver_count() > 0)
             .then(|| Depth::read(&self.session.engine, symbol));
-        let ack = self.session.commit(entry, self.log.as_mut())?;
+        let (ack,report)=if let Some(entry)=manual {
+            self.session.commit(entry,self.log.as_mut())?
+        } else {
+            // Internal commands never traverse an unreliable transport or retry cache.
+            let report=self.session.engine.process(Ok((symbol,cmd)))
+                .map_err(|_|io::Error::other("sequence exhausted"))?;
+            let ack=crate::protocol::receipt(&report,symbol,"internal");
+            (ack,report)
+        };
+        if let Some(lab)=&mut self.lab {
+            lab.observe(owner,symbol,cmd,&report);
+            if owner.get()<3 && !report.trades.is_empty() { lab.manual(&self.session.engine); }
+        }
         if let Some(old) = before {
             let engine = &self.session.engine;
             let market = market(engine, symbol, old, &ack);
@@ -123,7 +162,7 @@ impl Writer {
             }
         }
         self.service_ns += started.elapsed().as_nanos();
-        Ok(Ok(ack))
+        Ok(ack)
     }
 
     pub fn health(&self, queue: &Queue) -> Value {
@@ -131,7 +170,7 @@ impl Writer {
         let count = sequence - self.initial_seq;
         let subscribers: usize = self.feeds.values().map(|s| s.receiver_count()).sum();
         json!({"status":"ok", "sequence":sequence.to_string(),
-               "mode":if self.log.is_some() {"durable"} else {"memory"},
+               "mode":if self.log.is_some() {"durable"} else if self.lab.is_some() {"lab"} else {"memory"},
                "uptime_ms":self.started.elapsed().as_millis().to_string(),
                "processed":count.to_string(),
                "mean_service_ns":self.service_ns.checked_div(count.into()).map(|t| t.to_string()),

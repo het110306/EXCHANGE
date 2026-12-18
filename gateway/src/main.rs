@@ -1,4 +1,5 @@
 //! Loopback-only adapter. Core matching and journals remain synchronous.
+mod agents;
 mod protocol;
 mod session;
 mod venue;
@@ -172,8 +173,21 @@ async fn health(State(app): State<App>) -> Reply {
     Ok(Json(app.queue.run(move |w| Ok(w.health(&queue))).await?))
 }
 
+async fn agents(State(app):State<App>) -> Reply {
+    Ok(Json(app.queue.run(|w| Ok(w.lab.as_ref().map(|lab|lab.view(&w.session.engine))
+        .unwrap_or_else(||json!({"mode":"Unavailable"})))).await?))
+}
+
+async fn control(State(app):State<App>, headers:HeaderMap, body:Result<Bytes,BytesRejection>)->Reply {
+    let action:agents::Control=decode(&headers,body)?;
+    let result=app.queue.run(move |w|w.control(action)).await?;
+    result.map_err(|code|Problem(StatusCode::CONFLICT,code))?;
+    Ok(Json(json!({"accepted":true})))
+}
+
 fn routes(app: App) -> Router {
     Router::new()
+        .route("/v1/agents",get(agents).post(control))
         .route("/v1/orders", post(order))
         .route("/v1/cancellations", post(cancel))
         .route("/v1/account", get(account))
@@ -207,7 +221,7 @@ async fn main() -> io::Result<()> {
     let (session, log) = match mode {
         [flag] => session::Session::open(flag, None)?,
         [flag, path] => session::Session::open(flag, Some(path.as_ref()))?,
-        _ => return Err(io::Error::other("gateway (--memory | --durable FILE | --resume FILE) [--port N]")),
+        _ => return Err(io::Error::other("gateway (--lab | --memory | --durable FILE | --resume FILE) [--port N]")),
     };
     let queue = Queue::start(session, log)?;
     let app = App { queue, tokens: Arc::new(tokens) };

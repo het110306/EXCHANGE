@@ -48,6 +48,7 @@ pub enum Lookup {
 impl Session {
     pub fn open(mode: &str, path: Option<&Path>) -> io::Result<(Self, Option<Journal>)> {
         match (mode, path) {
+            ("--lab", None) => Ok((Self { engine: venue::funded(100), cache: HashMap::new() }, None)),
             ("--memory", None) => Ok((Self::new(venue::DEMO)?, None)),
             ("--durable", Some(path)) => {
                 let session = Self::new(venue::DEMO)?;
@@ -58,7 +59,7 @@ impl Session {
                 let (session, log) = Journal::open::<Self>(path, true, &mut io::sink())?;
                 Ok((session, Some(log)))
             }
-            _ => Err(io::Error::other("expected --memory | --durable FILE | --resume FILE")),
+            _ => Err(io::Error::other("expected --lab | --memory | --durable FILE | --resume FILE")),
         }
     }
 
@@ -72,15 +73,15 @@ impl Session {
 
     // A storage failure after process() is fatal to this private writer. Its tentative
     // state must never answer another read, acknowledge the request or reach a feed.
-    pub fn commit(&mut self, entry: Entry, journal: Option<&mut Journal>) -> io::Result<Value> {
+    pub fn commit(&mut self, entry: Entry, journal: Option<&mut Journal>) -> io::Result<(Value, exchange::Report)> {
         let report = self.engine.process(Ok((entry.symbol, entry.command)))
             .map_err(|_| io::Error::other("sequence exhausted"))?;
-        let ack = protocol::receipt(report, entry.symbol, &entry.key.1);
+        let ack = protocol::receipt(&report, entry.symbol, &entry.key.1);
         if let Some(log) = journal {
             log.append(&entry.input, &serde_json::to_vec(&ack)?, self)?;
         }
         self.cache.insert(entry.key, (entry.input, ack.clone()));
-        Ok(ack)
+        Ok((ack, report))
     }
 }
 
@@ -102,7 +103,7 @@ impl Recorded for Session {
             || !self.engine.traders().any(|t| t == request.owner) {
             return Err(io::Error::other("invalid or repeated journal intent"));
         }
-        let ack = self.commit(entry, None)?;
+        let (ack, _) = self.commit(entry, None)?;
         serde_json::to_writer(out, &ack)?;
         Ok(())
     }

@@ -112,3 +112,19 @@ Health returns status, mode, sequence, uptime_ms, processed, mean_service_ns, qu
 The gateway uses the [V1 journal envelope](../LEARNING.md#v1-record-schema) with mode gateway-demo-v1. It fixes opening allocations, instrument rules and receipt serialization. Use the gateway's --resume for these files. CLI journals are a separate mode. Each new intent stores a normalized typed input, authenticated trader ID and deterministic receipt. The state digest covers the canonical MultiSession. The verified input and output chain reconstructs the retry index. No password or bearer token belongs in the log. Protect it like the full simulated ledger.
 
 Recovery verifies the complete prefix before accepting requests and removes only an incomplete final fragment. File locking excludes a second writer. Sync precedes acknowledgement and publication. A writer I/O failure closes the sequencer and its feeds. Stop that process, investigate storage, then resume the same journal with the correct account-to-token mapping. A complete last record can survive an interrupted response. Keep the session path and use the same request ID. There is no replication, checkpoint, external chain anchor or protection against intentional log rewriting.
+
+## Phase 7 lab extension
+
+Launch with `--lab` for a fresh in-memory research venue. This is the terminal launcher's default. Existing memory and durable sessions keep the two-account rules above. The lab adds private simulation accounts 3–102 at initialization. Neither user token can trade as one of them. Both tokens may inspect simulated agents and control the shared run. Manual account information remains scoped to its token. All routes still bind to loopback. Health mode is lab.
+
+GET /v1/agents returns mode, global sequence, logical step, config, agents, logs and markets. Mode is Idle, Paused, Running, Stopped or Complete. Non-lab gateways return only mode Unavailable. In the lab each row includes its strategy, parameters, counters, last 120 marked [step, equity_paise] points, trailing exposure and maximum drawdown in basis points. Inventory and held quantities are in ALPHA, BETA, GAMMA order. Inventory includes held units. Cash means free paise and reserved means held paise. Logs keep the last 120 agent commands. Market sigma is population standard deviation of up to 64 recent execution price differences, in hundredths of a tick. Missing statistics are null. Bounded control parameters, counts and steps use JSON numbers. Financial amounts, sequence and trader IDs remain decimal strings. A lab poll and a WebSocket snapshot can have different sequences.
+
+POST /v1/agents requires the usual bearer token and application/json. Example body for a paused experiment follows.
+
+```json
+{"action":"prepare","config":{"seed":1977,"counts":[3,1,1,2,1,2],"parameters":[2,2,100,45,2,50],"window":8,"skew":3,"max_lots":4,"horizon":2000,"speed":20}}
+```
+
+Use start with the same config for automatic pacing. Prepare and start are available only from Idle. Use a single action field for pause (Running), step or resume (Paused), or stop (Paused or Running). The speed action additionally takes speed from 1 to 100 while paused or running. Controls return accepted true. HTTP 409 indicates an incompatible mode, transition or configuration. Inspect state before retrying a control after transport loss. Step has no idempotency key. Trading requests retain their original protections. Stop and horizon completion are terminal and cancel outstanding agent orders. Manual orders retain their priority and remaining quantity unless traded or manually cancelled.
+
+Counts are nonnegative and sum to 1–100. Family order is maker, momentum, reversion, noise, fundamental, taker. Their parameter ranges are 1–20, 1–100, 1–500, 0–100, 1–100 and 0–100. Valid window is 2–64, skew 0–20, max_lots 1–100, horizon 1–10000 and seed unsigned 32-bit. See [the model](../LEARNING.md#phase-7--artificial-markets) for units.
