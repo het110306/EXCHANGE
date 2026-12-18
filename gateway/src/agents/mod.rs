@@ -1,4 +1,5 @@
 //! Finite, in-memory artificial market. All operations run on the existing writer.
+pub mod crisis;
 mod strategy;
 #[cfg(test)]
 mod tests;

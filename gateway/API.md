@@ -128,3 +128,17 @@ POST /v1/agents requires the usual bearer token and application/json. Example bo
 Use start with the same config for automatic pacing. Prepare and start are available only from Idle. Use a single action field for pause (Running), step or resume (Paused), or stop (Paused or Running). The speed action additionally takes speed from 1 to 100 while paused or running. Controls return accepted true. HTTP 409 indicates an incompatible mode, transition or configuration. Inspect state before retrying a control after transport loss. Step has no idempotency key. Trading requests retain their original protections. Stop and horizon completion are terminal and cancel outstanding agent orders. Manual orders retain their priority and remaining quantity unless traded or manually cancelled.
 
 Counts are nonnegative and sum to 1–100. Family order is maker, momentum, reversion, noise, fundamental, taker. Their parameter ranges are 1–20, 1–100, 1–500, 0–100, 1–100 and 0–100. Valid window is 2–64, skew 0–20, max_lots 1–100, horizon 1–10000 and seed unsigned 32-bit. See [the model](../LEARNING.md#phase-7--artificial-markets) for units.
+
+## Phase 8 · Paired experiments
+
+Authenticated POST /v1/experiment, --lab only. Each human token has one isolated pair slot. Starting replaces the previous pair for that token. Avoid concurrent tabs on one token. Try-lock admission happens before spawning blocking work. An occupied slot returns 429. The main sequencer and its sequence numbers are independent. There is no manual order route into either copy.
+
+```json
+{"id":"study-1","offset":0,"design":{"scenario":"Breaker","seed":1,"counts":[15,5,5,10,5,10],"baseline":500,"shock":200,"recovery":600,"intensity":65,"threshold":60,"halt":50,"skew":3,"control_skew":null}}
+```
+
+Supply a new ID of 1–64 bytes. Scenario is Flash, Withdrawal, Panic, Fundamental, Contagion or Breaker. Three positive turn counts sum to at most 10,000. Intensity is 1–100 percent, threshold 1–10,000 bp and halt 1–10,000 turns. Counts, seed and skew follow Phase 7. Null or omitted control_skew uses the scenario comparator. A control_skew of 0–20 gives both arms the same shock and overrides control maker skew from initialization.
+
+Each response contains [control,treatment]. Each has rows for up to 100 further turns, events as [one-based turn,description] and a replacement snapshot of active agents. Send {"id":"study-1","offset":100} for the next block. Pausing withholds requests. Stop/reset sends {"id":"study-1","offset":100,"reset":true} to drop the matching slot. Completion automatically drops it. A wrong cursor or run ID fails with 409. After a lost response, restart at zero with the same design. Partial work cannot be resumed after process loss.
+
+Row books follow ALPHA, BETA, GAMMA, each [last ticks or null,bid lots,ask lots,spread ticks or null]. Asset is the zero-based symbol for the turn. Fills are [ticks,lots,opposite touch ticks before the order,buy aggressor]. Orders exclude cancels and blocked attempts. Rejects are engine rejections. Blocked counts halt refusals. Equity is aggregate active paise or null. Agents have zero-based family, numeric ID, inventory totals by symbol, cumulative orders and rejects, FIFO realized and unrealized paise, and maximum drawdown in bp from first marked equity. Exact signed money is a decimal string. Tick and quantity numbers are bounded by u32 prices and 4,020 units per asset. See [measurement rules](../LEARNING.md#phase-8--stress-experiments).

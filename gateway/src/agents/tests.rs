@@ -14,7 +14,7 @@ fn writer(config:Config)->Writer {
 }
 
 // Independently rebuild each commitment from the books, including manual orders.
-fn audit(w:&Writer) {
+pub(super) fn audit(w:&Writer) {
     let e=&w.session.engine;
     let mut cash=0;
     let mut units=[0;3];

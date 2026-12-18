@@ -24,6 +24,7 @@ use worker::{Failure, Queue};
 #[derive(Clone)]
 struct App {
     queue: Queue,
+    pairs: Option<[Arc<tokio::sync::Mutex<Option<agents::crisis::Pair>>>;2]>,
     tokens: Arc<[String; 2]>,
 }
 
@@ -185,8 +186,20 @@ async fn control(State(app):State<App>, headers:HeaderMap, body:Result<Bytes,Byt
     Ok(Json(json!({"accepted":true})))
 }
 
+async fn experiment(State(app):State<App>, Extension(owner):Extension<Trader>,
+    headers:HeaderMap, body:Result<Bytes,BytesRejection>)->Reply {
+    let req=decode(&headers,body)?;
+    let slots=app.pairs.ok_or(bad("LabRequired"))?;
+    let mut slot=slots[owner.get() as usize-1].clone().try_lock_owned()
+        .map_err(|_|Problem(StatusCode::TOO_MANY_REQUESTS,"Busy"))?;
+    tokio::task::spawn_blocking(move || {
+        agents::crisis::run(&mut slot,req).map(Json).map_err(|code|Problem(StatusCode::CONFLICT,code))
+    }).await.map_err(|_|Problem(StatusCode::INTERNAL_SERVER_ERROR,"LabStopped"))?
+}
+
 fn routes(app: App) -> Router {
     Router::new()
+        .route("/v1/experiment",post(experiment))
         .route("/v1/agents",get(agents).post(control))
         .route("/v1/orders", post(order))
         .route("/v1/cancellations", post(cancel))
@@ -223,8 +236,9 @@ async fn main() -> io::Result<()> {
         [flag, path] => session::Session::open(flag, Some(path.as_ref()))?,
         _ => return Err(io::Error::other("gateway (--lab | --memory | --durable FILE | --resume FILE) [--port N]")),
     };
+    let pairs=(session.engine.traders().count()>2).then(Default::default);
     let queue = Queue::start(session, log)?;
-    let app = App { queue, tokens: Arc::new(tokens) };
+    let app = App { queue, pairs, tokens: Arc::new(tokens) };
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
     println!("Listening on {}", listener.local_addr()?);
     axum::serve(listener, routes(app)).await
