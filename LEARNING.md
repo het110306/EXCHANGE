@@ -262,3 +262,25 @@ The full campaign runs seeds 0 through 99 with 1,000 commands each. For reproduc
 If a report first differs at command k, [the runner](tests/generated.py) saves commands 1 through k in `target/failure-<seed>.txt`. This is the shortest failing **prefix** for that comparison. An even smaller example might be possible by removing unrelated earlier commands and remapping IDs.
 
 **Checkpoint.** In [D2](tests/regression.txt), price and quantity both equal 2³² − 1. Set the budget one paise below their product times five. Can the buyer afford the final lot? Exactly one lot must expire. Rounding the affordable quantity up would overspend the simulated budget.
+
+## Phase 2 · Financial contract before implementation
+
+### Opening endowments and the conservation boundary
+
+Use a separate `--funded` session. The existing matching-only CLI is a Phase 1 test harness. It cannot submit to a funded book. A funded book starts empty. `CREATE trader cash_paise lots basis_ticks` gives an account simulated assets once. Basis is a per-unit acquisition price, positive for inventory and zero for an empty position. `START` seals the accounts and fixes total cash and SIM units. Before START, creation changes totals by design. Afterwards no deposits, creation or reinitialization are allowed. Setup and read-only inspection are control operations outside trading sequence numbers. Each nonblank trading request consumes one number, including a reject.
+
+### Atomicity and rollback
+
+The atomic unit is one sequenced command including **all** maker fills. One writer stages a copy of the book, index, account ledger, cost lots and last price. Validate and reserve before matching. Settle fills in order, release excess, reconcile the staged state and replace the live state only on success. No intermediate trade or balance is published. Any rejection, including a checked arithmetic or accounting error after a fill, discards the copy and emits a rejection with only the sequence advanced. Sequence exhaustion halts without advancing. A legitimate partial execution followed by expiry commits its fills. There is no crash recovery or guarantee of delivery following an output failure. In-memory copying costs linear time and space per command and is a deliberate V1 correctness trade-off.
+
+### Pre-trade risk and delivery
+
+The combined simulator models the broker's credit checks and immediate delivery-versus-payment alongside matching. No real money, fees, borrowing or short positions. Reserve limit × quantity × 5 paise for a bid, the full requested budget for a market buy, or the entire sell quantity. Reject if available assets cannot cover the full request, even if the visible book would execute less. Transfer each fill's actual value from buyer to seller and its units in reverse. The resting maker's reservation declines exactly by what it delivers. For the incoming side, release the initial hold less actual consumption less the residual live obligation. A market expiry has zero live obligation. Cancel releases the old remainder without undoing trades.
+
+For example, starting with 20,000 paise, bidding for two at 2000 ticks locks 20,000. If one executes at 1900 ticks, pay 9,500, keep 10,000 held and return 500 to available cash. Cancelling frees the last 10,000. Other live orders retain their own obligations.
+
+### Exact P&L policy
+
+Opening inventory forms the oldest cost lot. Append purchases at actual fill prices. On sale, consume oldest costs first, splitting lots if needed. Reserving stock does not sell it. FIFO for accounting follows acquisition order, independent of the matching queue. Realized P&L is cumulative proceeds minus disposed cost. Unrealized P&L is all remaining units (including reserved units) at the most recent SIM execution less their open cost. A flat account has zero unrealized P&L. Before any trade, a nonempty position has unknown mark, unrealized P&L and equity. A quote or rejection never changes the mark. Marked equity includes all cash, including holds.
+
+Use integer paise and signed P&L. Limit total opening cash to 2^126 paise and total units to u64::MAX. The largest possible marked or cost value is below 2^99 paise with u32 tick prices. This leaves room for signed i128 differences. The identity realized = current total cash + open cost − opening cash − opening cost checks FIFO settlement without using a market price.

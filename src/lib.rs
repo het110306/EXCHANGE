@@ -1,5 +1,8 @@
 //! Single-writer SIM exchange. Only the adapter knows about text or I/O.
 
+pub mod accounts;
+pub mod funded;
+
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::num::{NonZeroU32, NonZeroU64, NonZeroU128};
 
@@ -25,7 +28,7 @@ pub struct LimitOrder {
     pub limit: PriceTicks,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     Limit(LimitOrder),
     MarketBuy { trader: NonZeroU64, lots: Lots, budget_paise: NonZeroU128 },
@@ -40,7 +43,7 @@ enum Terms {
     MarketSell,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RestingOrder {
     pub id: u64,
     pub trader: NonZeroU64,
@@ -52,6 +55,7 @@ pub type Levels = BTreeMap<PriceTicks, VecDeque<RestingOrder>>;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Trade {
     pub maker: u64,
+    pub maker_trader: NonZeroU64,
     pub taker: u64,
     pub lots: u32,
     pub price: PriceTicks,
@@ -65,6 +69,15 @@ pub enum Rejection {
     ZeroValue,
     UnknownOrder,
     NotOwner,
+    NotStarted,
+    AlreadyStarted,
+    DuplicateAccount,
+    UnknownAccount,
+    InvalidBasis,
+    InsufficientFunds,
+    InsufficientInventory,
+    ArithmeticOverflow,
+    InconsistentLedger,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -88,7 +101,7 @@ pub struct Report {
 #[derive(Debug, PartialEq, Eq)]
 pub struct SequenceExhausted;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Exchange {
     last_sequence: u64,
     bids: Levels,
@@ -233,7 +246,13 @@ impl Exchange {
                 lots = u32::try_from(affordable.min(u128::from(lots))).expect("bounded by lots");
                 *unspent -= unit_cost * u128::from(lots);
             }
-            trades.push(Trade { maker: maker.id, taker: id, lots, price });
+            trades.push(Trade {
+                maker: maker.id,
+                maker_trader: maker.trader,
+                taker: id,
+                lots,
+                price,
+            });
             incoming.remaining -= lots;
             maker.remaining -= lots;
             if maker.remaining == 0 {
