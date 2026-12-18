@@ -396,3 +396,21 @@ A hash lookup costs expected O(1) and the index costs O(R) entries for R distinc
 The snapshot at sequence S and subscription to subsequent updates must be taken together. If we read the book and only later subscribe, a fill in between could vanish from the client's view. The single writer can perform both operations between commands. Each update has the next sequence and absolute quantities at changed prices. For example, 7 lots at 100 ticks followed by a fill of 3 yields a replacement size of 4. Size zero deletes the level. Keep quantities as integers even when drawing a chart.
 
 **Checkpoint.** Your snapshot says 40. You receive 41, then 43. Can you apply 43 because its quantities are absolute? No. Update 42 might have removed a different price. Discard the incomplete view, obtain a fresh snapshot and continue from its successor. This also lets the server bound feed memory and disconnect or resynchronize slow consumers without blocking the book.
+
+## Phase 6 · A terminal driven by executions
+
+React renders one private snapshot plus public market history. [The feed reader](terminal/feed.ts) chains messages in arrival order. While fetching the history prefix through the snapshot's trade counts it queues later messages, then [applies](terminal/model.ts) absolute level changes to immutable views. requestAnimationFrame coalesces renders. Every delta still advances the sequence. A missing or repeated number invalidates the view. Account changes remount the reader with a fresh token. An HTTP acknowledgement gives feedback but never advances the feed.
+
+### Time and price
+
+The Rust tape has order sequences and no timestamps. Group consecutive executions into 2, 5, 10 or 20 fills per candle. Use the first, maximum, minimum and last price for open, high, low and close. Add lots once per fill for volume. ECharts expects [open, close, low, high]. The final bucket may be incomplete. A sweep can give several trades the same taker sequence. Horizontal distance measures activity. It cannot tell you how long a quiet interval lasted.
+
+In [the charts](terminal/Chart.tsx), depth accumulates from the best quote outward on each side. The heatmap retains up to 160 observed book states per symbol. Each column is one observation and rows are distinct observed prices. Saturation measures lots relative to the maximum in view. A cancellation can change liquidity without creating a trade. On reconnect we discard the old window. The REST tape cannot reconstruct missed depth.
+
+### Check a seeded ALPHA quote
+
+At sequence 1488 the best bid and ask are 510 and 512 ticks. At five paise per tick the spread is ₹0.10 and midpoint ₹25.55. Eight bid lots and ten ask lots give full-book imbalance (8 − 10) / (8 + 10) = −11.11%. VWAP divides the sum of execution paise times lots by total executed lots. Use BigInt for both sums and round the displayed VWAP to the nearest paise. Midpoints retain half-paise precision. Percentages truncate toward zero at two decimals. Only presentation coordinates use floating point.
+
+**Checkpoint.** If the best ask is cancelled, which of VWAP, spread and last execution price can change immediately? Only spread can change. If the last ask disappears, spread and midpoint become unknown.
+
+The footer uses processed commands divided by process uptime and the gateway's mean service duration. A session left idle shows a declining average throughput. The Phase 5 benchmark separately measures client round trips. Account equity and FIFO gains are projections supplied directly by Rust.

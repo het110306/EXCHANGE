@@ -226,3 +226,5 @@ A student can build a convincing, inspectable exchange simulator on a laptop. Pr
 **Phase 4 update.** The local [multi-instrument simulator](README.md) now supports shared cash, separate inventories, FIFO P&L, session recording and recovery. See [measured performance](benchmarks/README.md) and [milestone evidence](ROADMAP.md). The Phase 4 build ended at the CLI boundary.
 
 **Phase 5 update.** The [loopback gateway](gateway/API.md) serves two authenticated simulated traders through one sequencer. See the [quick start](README.md#phase-5-quick-start) and [HTTP and WebSocket measurements](benchmarks/README.md#phase-5-loopback-gateway). Terminal development and autonomous trading remain future work.
+
+**Phase 6 update.** The [local trading terminal](README.md#phase-6--trading-terminal) uses execution-count bars and observed depth. See [verification and limits](ROADMAP.md#phase-6--trading-terminal--19-december-2026).

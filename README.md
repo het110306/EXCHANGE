@@ -2,6 +2,26 @@
 
 Local, single-writer exchange simulator. All instruments and money are synthetic. No real trading connections or external services. The Rust CLI and engine use only the standard library. The separate [gateway](gateway/API.md) package adds Axum, Tokio, Serde and serde_json.
 
+## Phase 6 · Trading terminal
+
+[Trading screenshot](terminal/shots/trading.png) · [Depth](terminal/shots/depth.png) · [Liquidity](terminal/shots/liquidity.png) · [Portfolio](terminal/shots/portfolio.png)
+
+From the repository root on this Mac with Node 24 and Rust available, run the following. The frontend dependencies are installed locally. On a fresh checkout first run `npm ci --ignore-scripts --prefix terminal` and fetch the locked gateway crates as described below.
+
+```sh
+source "$HOME/.cargo/env"
+cargo build --locked --offline --release --manifest-path gateway/Cargo.toml
+cd terminal
+npm run build
+npm start
+```
+
+Open the printed loopback address. Paste the entire private token pair into the login field. Keep the console private. Click **Load seeded demo** once in the empty session and wait for sequence 1488. The finite script uses two simulated accounts, with no background traders. Select a symbol, zoom the price chart with the wheel, inspect Depth or Liquidity, then click a price in the book to fill a limit ticket. Prices and market buy budgets are in rupees. Quantities are whole lots. Use the account switch at the top right to change traders.
+
+The launcher starts a fresh memory gateway on 127.0.0.1:8080 and Vite preview on 127.0.0.1:4173. Stop with Control-C. For later launches use `cd terminal && npm start` from the root. Reloading requires login and resets observed depth history. For a separately started durable gateway use `npm run dev` inside terminal and paste both gateway tokens separated by a space in account order. Never expose these services beyond localhost.
+
+Run `npm test` inside terminal after building, with both launcher ports free. Uses installed Chrome, disposable credentials and an isolated fresh in-memory server. Regenerates screenshots with live process metrics. The terminal is designed for a desktop display of at least 1020 pixels wide.
+
 ## Phase 5 quick start
 
 Use Rust stable with Cargo and Python 3.9+ from the repository root. The gateway dependencies are locked. On a new machine populate Cargo's cache once with `cargo fetch --locked --manifest-path gateway/Cargo.toml` before the offline build.

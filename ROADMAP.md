@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phases 0–5 verified.** [Run the local gateway](README.md#phase-5-quick-start). [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
+**Phases 0–6 verified.** [Run the local gateway](README.md#phase-5-quick-start). [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -243,3 +243,13 @@ Build the release binary, then run `python3 tests/replay.py` and `python3 tests/
 **Verification.** 38 existing Rust tests and four gateway tests passed in each profile. All 19 existing fixed Python groups and eight [live gateway tests](gateway/verify.py) passed. All four previous 100,000-command campaigns passed, preserving the matching, funded and multi input digests and verified replay. The [self-contained demo](gateway/demo.py) printed one two-lot trade and three sequenced outcomes with one duplicate. See [build and test commands](README.md#verify).
 
 **Remaining limits.** Fixed local two-account setup, static bearer credentials, no public deployment. Command and broadcast buffers are bounded. Session histories, retry entries, open connections and full snapshots have no global memory cap. Recovery starts from record one. Health readings share the command queue. Phase 6, networking beyond localhost and autonomous agents have not started. V1 target remains 23 December 2026.
+
+## Phase 6 · Trading terminal · 19 December 2026
+
+- [x] [Launch](README.md#phase-6--trading-terminal) a loopback React, TypeScript and Vite production preview with a fresh Rust gateway. No backend or matching rule changes.
+- [x] Watch three symbols, inspect ECharts execution bars, volume, depth, observed liquidity, ordered tape and live market metrics. Submit and cancel against funded accounts.
+- [x] Seed 1977 issued 1,488 real simulator commands including 80 cancels. ALPHA produced 401 executions and 801 lots. Account 01 ended with ₹233.71 available, ₹370.98 held, ₹1,006.81 equity and ₹6.81 realized gain.
+- [x] Production build passed. Chrome at 1440 × 900 exercised invalid and valid login, loading, empty state, seeding, charts, switching, funds and inventory rejection, double-click protection, placing, cancelling, filling, disconnect and a simulated gap. Compared volume, VWAP and equity with REST. [Browser test](terminal/verify.mjs) and [12 calculation and sequence assertions](terminal/calculations.mjs) passed. Fixed clipped portfolio metrics during visual inspection.
+- [x] 38 core and four gateway Rust tests passed per profile, 19 fixed Python groups and eight network tests passed. The earlier long campaigns were not repeated for these frontend-only changes.
+
+**Limitations.** The market tape reports sequence and order IDs without timestamps or trader-level side attribution. Bars use fills and the heatmap uses only locally observed depth. Account switching opens a fresh stream. Credentials and any pending retry are held in tab memory. The launcher is for a trusted local user with both account tokens. The production bundle triggers Vite's chunk-size warning (853.36 kB JS, 284.33 kB gzip). History backfill, full trade list rendering and chart recreation on updates can become expensive. No sustained frontend load test. Phases 7 and 8 remain pending.
