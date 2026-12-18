@@ -1,0 +1,23 @@
+{
+  "name": "exchange-terminal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite",
+    "test": "node calculations.mjs && node verify.mjs",
+    "start": "node launch.mjs"
+  },
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "echarts": "^6"
+  },
+  "devDependencies": {
+    "vite": "^7",
+    "typescript": "^5.9",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "playwright-core": "^1.56"
+  }
+}

@@ -1,0 +1,22 @@
+import {spawn} from 'node:child_process'
+import {randomBytes} from 'node:crypto'
+import {preview} from 'vite'
+export async function start(){
+  const keys=[0,1].map(()=>randomBytes(24).toString('hex'))
+  const rust=spawn('../gateway/target/release/gateway',['--memory'],{env:{...process.env,EXCHANGE_TOKEN_1:keys[0],EXCHANGE_TOKEN_2:keys[1]},stdio:['ignore','pipe','inherit']})
+  process.on('exit',()=>rust.kill())
+  await new Promise((ok,no)=>{
+    rust.once('error',no)
+    rust.once('exit',()=>no(Error('Gateway failed')))
+    rust.stdout.once('data',ok)
+  })
+  const web=await preview()
+  rust.once('exit',()=>web.httpServer.close())
+  return {keys,url:web.resolvedUrls.local[0],close(){rust.kill();web.httpServer.close()}}
+}
+if(process.argv[1]?.endsWith('/launch.mjs')){
+  const {keys,url,close}=await start()
+  console.log(url,'\nPrivate simulation login · paste this entire line into the terminal UI\n'+keys.join(' '))
+  process.once('SIGINT',()=>{close();process.exit()})
+  process.once('SIGTERM',()=>{close();process.exit()})
+}

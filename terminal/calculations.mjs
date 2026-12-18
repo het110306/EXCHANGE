@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict'
+import {money,paise,candles,metrics,apply} from './model.ts'
+
+assert.equal(paise('9007199254740993.01'),900719925474099301n)
+assert.equal(money(-1n),'-0.01')
+assert.throws(()=>paise('1.001'))
+const trades=[{taker:'12',ticks:'10',lots:'2'},{taker:'13',ticks:'13',lots:'1'},{taker:'14',ticks:'11',lots:'5'}]
+assert.deepEqual(candles(trades,3),[{seq:'12',volume:8n,ohlc:[10n,11n,10n,13n]}])
+assert.equal(candles(trades,2)[1].volume,5n)
+const book={symbol:'ALPHA',stats:{best_bid_ticks:'10',best_ask_ticks:'11'},bids:[{ticks:'10',lots:'3'}],asks:[{ticks:'11',lots:'1'}]}
+assert.deepEqual(metrics(book,trades,5n),{volume:8n,mid:'0.525',vwap:'0.55',imbalance:'50.00%'})
+assert.deepEqual(metrics({stats:{},bids:[],asks:[]},[],1n),{volume:0n,mid:'—',vwap:'—',imbalance:'—'})
+const s={sequence:'9007199254740992',account:{trader:'1'},books:[book],samples:{ALPHA:[]},tape:{ALPHA:[]}}
+const delta={sequence:'9007199254740993',account:s.account,market:{symbol:'ALPHA',trades,changes:[{side:'sell',ticks:'11',lots:'0'}]}}
+assert.throws(()=>apply(s,{...delta,sequence:'9007199254740994'}))
+const next=apply(s,delta)
+assert.equal(next.books[0].asks.length,0)
+assert.equal(book.asks.length,1)
+assert.deepEqual(next.tape.ALPHA,trades)
+assert.throws(()=>apply(next,delta))
+console.log('12 exact arithmetic and feed assertions passed')
