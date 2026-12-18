@@ -1,3 +1,5 @@
+mod funded_cli;
+
 use std::io::{self, BufRead, Write};
 use std::str::FromStr;
 
@@ -98,6 +100,12 @@ fn print_report(out: &mut impl Write, report: Report, book: &Exchange) -> io::Re
 }
 
 fn main() -> io::Result<()> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let mut funded = match args.as_slice() {
+        [] => None,
+        [flag] if flag == "--funded" => Some(exchange::funded::FundedSession::default()),
+        _ => return Err(io::Error::other("usage: exchange [--funded]")),
+    };
     let mut book = Exchange::default();
     let mut out = io::BufWriter::new(io::stdout().lock());
     for line in io::stdin().lock().lines() {
@@ -105,8 +113,13 @@ fn main() -> io::Result<()> {
         if line.trim().is_empty() {
             continue;
         }
-        let report = book.process(parse(&line)).map_err(|_| io::Error::other("SequenceExhausted"))?;
-        print_report(&mut out, report, &book)?;
+        if let Some(session) = &mut funded {
+            funded_cli::handle(session, &line, &mut out)?;
+        } else {
+            let report = book.process(parse(&line))
+                .map_err(|_| io::Error::other("SequenceExhausted"))?;
+            print_report(&mut out, report, &book)?;
+        }
         out.flush()?;
     }
     Ok(())
