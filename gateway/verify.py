@@ -3,12 +3,13 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import os
+import socket
 import subprocess
 import tempfile
 import threading
 import unittest
 
-from client import BIN, Server, Stream
+from client import BIN, LiveFeed, Server, Stream
 
 
 def limit(key, side="buy", lots="1", ticks="2000", symbol="ALPHA"):
@@ -177,6 +178,22 @@ class Gateway(unittest.TestCase):
                     depth[c["ticks"]] = c["lots"]
             actual = self.api("books/ALPHA")["book"]["bids"]
             self.assertEqual(depth, {l["ticks"]: l["lots"] for l in actual})
+
+    def test_example_client_automatically_replaces_stale_view(self):
+        self.start()
+        live = LiveFeed(self.s.port, self.s.tokens[0])
+        self.addCleanup(live.close)
+        self.assertEqual(live.receive()["sequence"], "0")
+        self.api("orders", limit("one"))
+        live.stream.receive()  # lose sequence 1 without updating the cursor
+        self.api("orders", limit("two"))
+        self.assertEqual(live.receive(), self.api("snapshot"))
+        live.stream.sock.shutdown(socket.SHUT_RDWR)
+        self.api("orders", limit("three"))
+        self.assertEqual(live.receive(), self.api("snapshot"))
+        self.api("orders", limit("four"))
+        self.assertEqual(live.receive()["type"], "update")
+        self.assertEqual(live.sequence, 4)
 
     def test_durable_retry_after_lost_ack_and_torn_tail(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -42,6 +42,8 @@ Send `{"token":"..."}` as the first text message. Consume a snapshot before disp
 
 Advance by exactly one per update across **all** symbols, including no-op updates for engine rejects. Replace that user's account and portfolio. For a non-null market, replace stats, append trades, and apply each change keyed by (symbol, side, ticks). A positive lots value replaces the level and zero deletes it. Re-sort prices numerically. A disconnected or stale socket must stop driving the UI. On an unexpected sequence, mark the display stale, close and reconnect with backoff. Replace the whole view on a new snapshot. Never merge updates from two connection generations. A reconnect can observe a lower sequence after a fresh in-memory start.
 
+See [LiveFeed](client.py) for an executable cursor and [the demonstration](demo.py) for use with a fresh server. The example retries once on a broken socket or a sequence mismatch and replaces its view. The test driver has a five-second read timeout. A long-lived application should distinguish idle markets from disconnected sessions.
+
 ### Client reference types
 
 These declarations describe JSON. The server guarantees ordering within each feed. An HTTP response and the corresponding socket message can arrive in either order. Never advance the socket cursor from a REST receipt.

@@ -79,16 +79,62 @@ class Stream:
                           bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
 
     def receive(self):
-        head = self.reader.read(2)
-        if len(head) != 2 or head[0] != 129 or head[1] >= 128:
+        def read_exact(size):
+            data = self.reader.read(size)
+            if len(data) != size:
+                raise ConnectionError("incomplete WebSocket frame")
+            return data
+
+        head = read_exact(2)
+        if head[0] == 136:
+            raise ConnectionError("WebSocket closed")
+        if head[0] != 129 or head[1] >= 128:
             raise AssertionError(("expected server text frame", head))
         size = head[1]
         if size == 126:
-            size, = struct.unpack("!H", self.reader.read(2))
+            size, = struct.unpack("!H", read_exact(2))
         elif size == 127:
-            size, = struct.unpack("!Q", self.reader.read(8))
-        return json.loads(self.reader.read(size))
+            size, = struct.unpack("!Q", read_exact(8))
+        return json.loads(read_exact(size))
 
     def close(self):
         self.reader.close()
         self.sock.close()
+
+
+class LiveFeed:
+    """Example cursor. On a gap or broken connection return a replacement snapshot.
+
+    Try one reconnect per read. Surface a persistent outage to the caller instead
+    of silently keeping an old view live. This is a local test driver only.
+    """
+    def __init__(self, port, token):
+        self.port = port
+        self.token = token
+        self.stream = Stream(port, token)
+        self.sequence = None
+
+    def receive(self):
+        for attempt in range(2):
+            try:
+                event = self.stream.receive()
+                if "error" in event:
+                    raise RuntimeError(event["error"])
+                if event["type"] == "snapshot":
+                    self.sequence = int(event["sequence"])
+                    return event
+                if (event["type"] == "update" and self.sequence is not None
+                        and int(event["sequence"]) == self.sequence + 1):
+                    self.sequence += 1
+                    return event
+            except OSError:
+                if attempt:
+                    raise
+            self.close()
+            self.sequence = None
+            if attempt == 0:
+                self.stream = Stream(self.port, self.token)
+        raise RuntimeError("missing replacement snapshot")
+
+    def close(self):
+        self.stream.close()
