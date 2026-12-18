@@ -50,3 +50,25 @@ One in-flight command, same deterministic four-order cycle, zero background leve
 | Funded with journal | 250 | 3,994.334 | 4,164.584 | 4,331.667 |
 
 The journal trial includes state and record checksums and one sync_all per command on the local filesystem. It measures the actual console durability policy. These tests cover a repeatable paired workload. Cancellation bursts, sustained queueing under open-loop arrivals, large sweeps and long-running histories remain outside this baseline.
+
+## Phase 5 loopback gateway
+
+Measured 19 December 2026 on the Apple M5 MacBook, 10 cores, 16 GiB, macOS 27.2.1 build 26B131. Native Rust 1.100.1, gateway and Python socket helper at b10f45b, locked release profile with overflow checks. CPython 3.9.6 driver. Localhost TCP, HTTP/1.1 keep-alive, no TLS. No CPU pinning, power control or background-load isolation. The example client subsequently gained truncated-frame checks and a reconnect wrapper. The benchmark still uses the low-level stream directly. Use [trial results](gateway.csv) and [driver](../gateway/bench.py) separately from the Phase 3 experiments.
+
+```sh
+source "$HOME/.cargo/env"
+cargo build --locked --offline --release --manifest-path gateway/Cargo.toml
+python3 gateway/bench.py
+```
+
+Five fresh processes per mode, 100 warm-up orders each. One in-flight order, prebuilt bodies and distinct request IDs. Each four-order cycle posts a one-lot ALPHA ask at 2000 ticks and takes it with a 10000-paise market buy, then swaps accounts. Zero or one resting level. Two funded traders, no rejects, one trade per two orders. 105,000 measured requests total. Each cell is the median of its metric across five trials. Per-trial percentiles use nearest rank.
+
+| Measurement | Orders/trial | Orders/s (range) | P50 µs | P95 µs | P99 µs |
+|---|---:|---:|---:|---:|---:|
+| HTTP in-memory ACK | 10,000 | 13,018 (12,996–13,043) | 73.500 | 82.625 | 88.417 |
+| In-memory WebSocket visibility | 10,000 | 10,256 (10,164–10,297) | 63.250 | 72.709 | 81.042 |
+| HTTP durable ACK | 1,000 | 241 (233–245) | 3,993.250 | 4,932.209 | 5,122.667 |
+
+Python perf_counter_ns starts immediately before each HTTP request. HTTP latency ends after reading the entire response body, before parsing JSON. Those trials have no feed subscribers. Durable mode includes canonical state checksums and one file sync per order. The separate feed trial has one authenticated subscriber. Timing ends at the decoded WebSocket update, then the client reads the HTTP reply before continuing. Either transport can deliver first. These measurements describe different endpoints and client work. Their difference cannot isolate network overhead.
+
+Throughput counts all measured orders divided by total loop time including response validation. Each trial checked sequences and expected dispositions. This serial test includes Python and OS scheduling, excludes startup and recovery and imposes no independent arrival schedule. It does not establish saturation capacity, tail latency under bursts, heavy books or many subscribers. Session copying and durable checksumming scale with growing history. The shorter durable workload also has a shorter history.

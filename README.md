@@ -1,10 +1,50 @@
 # EXCHANGE
 
-Local, single-writer exchange simulator. All instruments and money are synthetic. No live trading connections, account credentials or external services.
+Local, single-writer exchange simulator. All instruments and money are synthetic. No real trading connections or external services. The Rust CLI and engine use only the standard library. The separate [gateway](gateway/API.md) package adds Axum, Tokio, Serde and serde_json.
 
-## Run
+## Phase 5 quick start
 
-Rust stable with Cargo and Python 3.9+ for verification. No third-party libraries. From the repository root on the development Mac, load the existing Rust installation if needed.
+Use Rust stable with Cargo and Python 3.9+ from the repository root. The gateway dependencies are locked. On a new machine populate Cargo's cache once with `cargo fetch --locked --manifest-path gateway/Cargo.toml` before the offline build.
+
+```sh
+source "$HOME/.cargo/env"
+cargo build --locked --offline --release --manifest-path gateway/Cargo.toml
+python3 gateway/demo.py
+```
+
+The [demo](gateway/demo.py) starts and stops its own loopback server. A seller offers three ALPHA, a budgeted buy fills two, and a retry returns the same receipt. The seller cancels the last unit. Watch ask size go 3 → 1 → 0 while the buyer's available cash falls from 100000 to 80000 paise exactly once.
+
+### Run a server manually
+
+Generate two local credentials and start a background process in the same shell. Keep the tokens private. Only loopback IPv4 is supported. Do not forward this port. The server refuses missing, equal or short tokens.
+
+```sh
+export EXCHANGE_TOKEN_1="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+export EXCHANGE_TOKEN_2="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+gateway/target/release/gateway --memory --port 8080 &
+exchange_pid=$!
+```
+
+Once it prints Listening, run the following in that shell. The second POST can be repeated without buying twice.
+
+```sh
+base=http://127.0.0.1:8080/v1
+curl -sS -H "Authorization: Bearer $EXCHANGE_TOKEN_2" -H 'Content-Type: application/json' \
+  -d '{"request_id":"ask","symbol":"ALPHA","kind":"limit","side":"sell","lots":"3","ticks":"2000"}' "$base/orders"
+curl -sS -H "Authorization: Bearer $EXCHANGE_TOKEN_1" -H 'Content-Type: application/json' \
+  -d '{"request_id":"buy","symbol":"ALPHA","kind":"market_buy","lots":"3","budget_paise":"20000"}' "$base/orders"
+curl -sS -H "Authorization: Bearer $EXCHANGE_TOKEN_1" "$base/snapshot" | python3 -m json.tool
+curl -sS -H "Authorization: Bearer $EXCHANGE_TOKEN_1" "$base/health"
+kill "$exchange_pid"
+```
+
+For a new persistent session use `gateway/target/release/gateway --durable gateway/target/demo.log` instead. Stop it and continue with `gateway/target/release/gateway --resume gateway/target/demo.log`. Use the same trader mapping. Each new order or rejection is synced before the response. Memory mode forgets all state and request IDs on restart.
+
+See the [REST and WebSocket contract](gateway/API.md) for account isolation, exact wire types, errors, retries, recovery and feed reconstruction. [Measured API performance](benchmarks/README.md#phase-5-loopback-gateway) is separate from the core baseline.
+
+## Run the CLI
+
+From the repository root on the development Mac, load the existing Rust installation if needed.
 
 ```sh
 source "$HOME/.cargo/env"
@@ -44,6 +84,10 @@ Use a new filename for each recording. The mode is stored in the header. Compare
 ## Verify
 
 ```sh
+cargo test --locked --offline --manifest-path gateway/Cargo.toml
+cargo test --locked --offline --release --manifest-path gateway/Cargo.toml
+cargo build --locked --offline --release --manifest-path gateway/Cargo.toml
+python3 gateway/verify.py
 cargo test --locked --offline
 cargo test --locked --offline --release
 python3 tests/verify.py

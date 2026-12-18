@@ -223,4 +223,6 @@ A student can build a convincing, inspectable exchange simulator on a laptop. Pr
 
 **Checkpoint answer.** A and B sell 70 in total. C keeps all 50 at ₹100.10. The buyer rests 15 at ₹100.05 ahead of D and E by price. The spread is now ₹0.05. Cash spent is ₹7,003.50 and the remaining hold is ₹1,500.75. The same incoming limit order acted first as a taker and then as a maker.
 
-**Phase 4 update.** The local [multi-instrument simulator](README.md) now supports shared cash, separate inventories, FIFO P&L, session recording and recovery. See [measured performance](benchmarks/README.md) and [milestone evidence](ROADMAP.md). Networking, frontend and autonomous agents remain outside the current build.
+**Phase 4 update.** The local [multi-instrument simulator](README.md) now supports shared cash, separate inventories, FIFO P&L, session recording and recovery. See [measured performance](benchmarks/README.md) and [milestone evidence](ROADMAP.md). The Phase 4 build ended at the CLI boundary.
+
+**Phase 5 update.** The [loopback gateway](gateway/API.md) serves two authenticated simulated traders through one sequencer. See the [quick start](README.md#phase-5-quick-start) and [HTTP and WebSocket measurements](benchmarks/README.md#phase-5-loopback-gateway). Terminal development and autonomous trading remain future work.

@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phases 3 and 4 verified.** [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
+**Phases 0–5 verified.** [Run the local gateway](README.md#phase-5-quick-start). [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -120,7 +120,7 @@ Each milestone requires its own tests and a matching extension of the Python ora
 | [x] | 3A · Replay | Capture initial state and command history. Replay 100 seeds × 1,000 commands, comparing exact ordered results and canonical state with Python. Verify duplicate request handling once explicit request IDs are introduced. |
 | [x] | 3B · Baseline | Report reproducible local throughput and latency distributions separately for the core and CLI. Document compiler settings, workloads, command counts, repetitions and variability. |
 
-After the Phase 4 gate, the network gateway and terminal remain separate future work. See the [long-term phases](PROJECT_PLAN.md#5-learning-roadmap-and-release-gates). The simulator remains local and uses simulated money throughout.
+The network gateway and terminal have separate gates after Phase 4. See the [long-term phases](PROJECT_PLAN.md#5-learning-roadmap-and-release-gates). The simulator remains local and uses simulated money throughout.
 
 ### Phase 1B verification
 
@@ -229,4 +229,17 @@ Build the release binary, then run `python3 tests/replay.py` and `python3 tests/
 | GAMMA | 14,091 |
 | Total | 39,513 |
 
-5,474 trading requests failed the cash check and 5,724 failed the inventory check as expected. These are simulated test workloads. The benchmark table describes the earlier single-instrument Phase 3 build. No networking, frontend or autonomous trading agents have been implemented.
+5,474 trading requests failed the cash check and 5,724 failed the inventory check as expected. These are simulated test workloads. The benchmark table describes the earlier single-instrument Phase 3 build. Phase 4 ended at the CLI boundary.
+
+## Phase 5 · Local gateway · 19 December 2026
+
+- [x] Route authenticated HTTP entry, cancellations and reads to the existing MultiSession. Bind only to 127.0.0.1. Validate exact integer strings and reject attempts to supply an owner.
+- [x] Race 16 concurrent orders and 12 identical requests. The latter returned one outcome and 11 duplicate hits. Two 75,000-paise bids against 100,000 on different symbols produced one hold and one InsufficientFunds. A separate ownership test rejected cancellation by a different trader.
+- [x] Publish a consistent snapshot, per-sequence price changes, trades, statistics and isolated private views. Rebuild after a skipped update, compare reconstructed depth after each cancellation and verify an engine rejection advances the stream exactly once.
+- [x] Exercise bounded queue rejection, writer failure and slow-consumer recovery in Rust. A reader held for 65 events over a 64-message buffer observed a gap and recovered a matching snapshot plus the next delta.
+- [x] Discard an HTTP acknowledgement after WebSocket publication, kill the server, resume and retry. Recover original results for fills and rejects, trim a torn suffix, refuse complete corruption and continue at the next sequence.
+- [x] Record five trials each of local HTTP memory, socket visibility and HTTP durable performance. [Method and results](benchmarks/README.md#phase-5-loopback-gateway).
+
+**Verification.** 38 existing Rust tests and four gateway tests passed in each profile. All 19 existing fixed Python groups and eight [live gateway tests](gateway/verify.py) passed. All four previous 100,000-command campaigns passed, preserving the matching, funded and multi input digests and verified replay. The [self-contained demo](gateway/demo.py) printed one two-lot trade and three sequenced outcomes with one duplicate. See [build and test commands](README.md#verify).
+
+**Remaining limits.** Fixed local two-account setup, static bearer credentials, no public deployment. Command and broadcast buffers are bounded. Session histories, retry entries, open connections and full snapshots have no global memory cap. Recovery starts from record one. Health readings share the command queue. Phase 6, networking beyond localhost and autonomous agents have not started. V1 target remains 23 December 2026.
