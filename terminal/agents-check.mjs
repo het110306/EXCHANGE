@@ -1,0 +1,62 @@
+import {chromium} from 'playwright-core'
+import {start} from './launch.mjs'
+import assert from 'node:assert/strict'
+
+const {keys,url,close}=await start(true)
+let browser
+try{
+  browser=await chromium.launch({channel:'chrome',headless:true})
+  const page=await browser.newPage({viewport:{width:1440,height:900}})
+  page.setDefaultTimeout(15000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  const click=name=>page.getByRole('button',{name:new RegExp("^"+name+"$","i")}).first().click()
+  const lab=async()=> (await fetch(url+'v1/agents',{headers:{Authorization:'Bearer '+keys[0]}})).json()
+  await page.goto(url)
+  await page.locator('input').fill(keys.join(' '))
+  await click('Connect to exchange')
+  await page.getByText('Empty simulated session').waitFor()
+  await click('Agents')
+  await click('50')
+  await page.getByLabel('Speed').selectOption('100')
+  await click('Prepare')
+  await page.locator('.simbar b',{hasText:'Paused'}).waitFor()
+  await click('Step')
+  await page.getByText('STEP 1 / 2000',{exact:true}).waitFor()
+  await click('Resume')
+  await page.locator('.simbar b',{hasText:'Running'}).waitFor()
+  await click('Trading')
+  await page.getByLabel('Limit price').fill('22.00')
+  await click('Buy ALPHA')
+  await page.getByText('ALPHA rested',{exact:false}).waitFor()
+  await click('×')
+  await click('Agents')
+  await page.waitForFunction(()=>Number(document.querySelector('.simbar span')?.textContent.split(' ')[1])>=350)
+  await click('Pause')
+  await page.locator('.simbar b',{hasText:'Paused'}).waitFor()
+  const data=await lab()
+  assert.equal(data.agents.length,50)
+  assert.ok(data.markets.every(m=>m.prints>0))
+  assert.equal(await page.locator('.roster tbody tr').count(),50)
+  console.log('Paused',data.step,data.markets)
+  for(const [width,height] of [[1440,900],[1280,800]]){
+    await page.setViewportSize({width,height})
+    await page.mouse.move(1,1)
+    await page.waitForTimeout(300)
+    const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('section,header,footer,.scroll,.simbar,.lab')].filter(el=>
+      el.scrollWidth>el.clientWidth+1||(!el.classList.contains('scroll')&&el.scrollHeight>el.clientHeight+1)
+    ).map(el=>[el.className,el.clientWidth,el.scrollWidth,el.clientHeight,el.scrollHeight]))
+    console.log(width,overflow)
+    assert.deepEqual(overflow,[])
+    await page.screenshot({path:'shots/agents'+(width===1280?'-1280':'')+'.png'})
+  }
+  await page.locator('.roster tbody tr').nth(3).click()
+  await page.getByText('Marked equity · #6').waitFor()
+  await click('Step')
+  await page.getByText('STEP '+(data.step+1)+' / 2000').waitFor()
+  await click('Stop')
+  await page.locator('.simbar b',{hasText:'Stopped'}).waitFor()
+  assert.equal((await lab()).mode,'Stopped')
+  assert.deepEqual(errors,[])
+  console.log('Agents browser checks passed')
+}finally{await browser?.close();close()}

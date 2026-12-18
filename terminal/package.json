@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "test": "node calculations.mjs && node verify.mjs",
+    "test": "node calculations.mjs && node verify.mjs && node agents-check.mjs",
     "start": "node launch.mjs"
   },
   "dependencies": {

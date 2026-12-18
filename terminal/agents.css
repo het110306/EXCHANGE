@@ -1,0 +1,44 @@
+.lab{flex:1;min-height:0;display:grid;grid-template-columns: minmax(300px,24%) minmax(0,1fr) 28%;grid-template-rows:36px 282px minmax(0,1fr);gap:4px;padding:4px}
+.lab table{font-size:11px}
+.lab td,.lab th{padding:0 6px;height:25px}
+.lab th{font-size:10px}
+.lab .note{color:#aaa;font-size:11px;margin-top:auto;padding:9px}
+.simbar,.setup form>div,.curveTitle{display:flex;align-items:center;gap:9px}
+.simbar{grid-column:1/-1;border:1px solid #444;background:#101010;padding:0 10px}
+.simbar b,.simbar small,.setup .presets,.curveTitle{color:var(--amber)}
+.simbar button,.presets button{border:1px solid #484848;height:24px;color:#eee}
+.simbar button:enabled:hover,.presets button:enabled:hover{border-color:var(--amber);color:var(--amber)}
+.simbar small,.curveTitle small{margin-left:auto}
+.simbar select{margin-left:8px}
+.setup form{padding:6px 9px;font-size:11px}
+.setup form>div{margin-bottom:4px;gap:5px}
+.setup .presets{justify-content:space-between}
+.setup input{width:52px;font-size:11px;padding:3px;appearance:textfield;text-align:right}
+.setup input:invalid{border-color:#ff6769}
+.setup input::-webkit-inner-spin-button{appearance:none}
+.setup span{width:77px}
+.setup label{margin-left:auto;font-size:10px;letter-spacing:.1px}
+.setup input:disabled{color:#aaa}
+.setup .globals{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;border-top:1px solid #333;padding-top:5px}
+.globals label{display:flex;align-items:center;justify-content:space-between;gap:3px;margin:0}
+.globals input{width:44px}
+.globals label:first-child{grid-column:span 2}
+.globals label:first-child input{width:75%}
+.roster{grid-column:1/3}
+.roster tr{cursor:pointer}
+.roster .selected{background:#30210d}
+.roster td button{padding:0}
+.curveTitle{font-size:20px;padding:14px}
+.plotLab{display:flex;gap:6px;flex:1;min-height:0;padding:0 10px}
+.plotLab div{display:flex;flex-direction:column;justify-content:space-between;font-size:10px;color:#aaa}
+.plotLab svg{flex:1;min-width:0}
+.observations{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;gap:4px}
+.observations table{font-size:10px}
+.observations td,.observations th{padding:0 4px;height:22px}
+@media(max-width:1350px){.lab td,.lab th{padding:0 4px}.lab th{font-size:9px}.simbar{font-size:11px}.simbar button{padding:0 7px}.globals input{width:38px}.setup label{font-size:9px}.lab .note{font-size:10px}.lab table{font-size:10px}}
+.observations .scroll table{table-layout:fixed}
+.observations .scroll :is(td,th):first-child{width:13%}
+.observations .scroll :is(td,th):nth-child(2){width:10%}
+.observations .scroll :is(td,th):nth-child(3){width:17%}
+.observations .scroll :is(td,th):nth-child(4){width:33%}
+.observations .scroll td{overflow:hidden;text-overflow:ellipsis}

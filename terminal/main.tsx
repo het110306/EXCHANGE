@@ -8,6 +8,7 @@ import {Chart} from './Chart'
 import {Micro,System,rate,service,useHistory} from './Analytics'
 import {Command,pages,Split} from './Controls'
 import './style.css'
+import {Agents} from './Agents'
 
 const logo=<strong><svg width="28" height="26" viewBox="0 0 28 26" fill="#ffa427"><path d="M0 2h27l-5 6H0zm0 9h19l-5 5H0zm0 8h11l-5 6H0zm27-8v14H13z"/></svg>EXCHANGE</strong>
 const tone=(n:bigint)=>n>0n?'green':n<0n?'red':''
@@ -116,8 +117,8 @@ function Desk({keys,i,change,exit,session,describe}:{session:string,describe:(v:
   <div className="strip"><label>MARKET WATCH</label>{s.books.map((book,j)=><Watch key={book.symbol} s={s} b={book} active={selected===j} click={()=>{select(j);reset()}}/>)}<small>INR　/　SESSION Δ</small></div>
   {!h&&<aside>Awaiting gateway health · trading paused</aside>}
   {status!=='Synced'&&<aside>Stale data · {status} · trading paused</aside>}
-  {s.sequence==='0'&&<aside>Empty simulated session <button disabled={disabled} onClick={demo}>Load seeded demo →</button></aside>}
-  {view===3?<System h={h} rows={history} seq={s.sequence} status={status}/>:view===1?<main className="portfolio">
+  {s.sequence==='0'&&view!==4&&<aside>Empty simulated session <button disabled={disabled} onClick={demo}>Load seeded demo →</button></aside>}
+  {view===4?<Agents token={token} disabled={disabled}/>:view===3?<System h={h} rows={history} seq={s.sequence} status={status}/>:view===1?<main className="portfolio">
     <section className="metrics">{field('Equity ₹',money(p.equity_paise))}{field('Available cash ₹',money(a.available_paise))}{field('Reserved cash ₹',money(a.held_paise))}
     {field('Realized P&L ₹',money(p.realized_paise),tone(BigInt(p.realized_paise)))}{field('Unrealized P&L ₹',money(p.unrealized_paise),tone(BigInt(p.unrealized_paise??0)))}</section>
     <section><h3>Position ledger <small>FIFO COST BASIS　/　INR</small></h3><table><thead><tr>{['Instrument','Available','Reserved','Total cost ₹','Mark ₹','Value ₹','NAV weight','Realized ₹','Unrealized ₹'].map(v=><th key={v}>{v}</th>)}</tr></thead>
