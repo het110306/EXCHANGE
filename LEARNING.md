@@ -284,3 +284,37 @@ For example, starting with 20,000 paise, bidding for two at 2000 ticks locks 20,
 Opening inventory forms the oldest cost lot. Append purchases at actual fill prices. On sale, consume oldest costs first, splitting lots if needed. Reserving stock does not sell it. FIFO for accounting follows acquisition order, independent of the matching queue. Realized P&L is cumulative proceeds minus disposed cost. Unrealized P&L is all remaining units (including reserved units) at the most recent SIM execution less their open cost. A flat account has zero unrealized P&L. Before any trade, a nonempty position has unknown mark, unrealized P&L and equity. A quote or rejection never changes the mark. Marked equity includes all cash, including holds.
 
 Use integer paise and signed P&L. Limit total opening cash to 2^126 paise and total units to u64::MAX. The largest possible marked or cost value is below 2^99 paise with u32 tick prices. This leaves room for signed i128 differences. The identity realized = current total cash + open cost − opening cash − opening cost checks FIFO settlement without using a market price.
+
+### Run the funded demo
+
+```sh
+source "$HOME/.cargo/env"
+cargo run --offline --locked --quiet -- --funded < examples/funded.txt
+```
+
+Omit the input redirection for interactive use. Each process starts a fresh simulated session. The plain executable still launches the original matching-only harness. Use `--funded` for **all** financial experiments.
+
+| Command | Meaning |
+|---|---|
+| `CREATE 1 20000 0 0` | Give trader 1 ₹200 and zero units. The last field must be zero when opening inventory is zero. |
+| `CREATE 2 0 2 1800` | Give trader 2 two units with a cost of 1800 ticks (₹90) each. |
+| `START` | Close initialization. Only existing traders can now trade. |
+| `LIMIT 2 SELL 1 1900` | Hold one unit for ask #1. |
+| `LIMIT 1 BUY 2 2000` | Take one at 1900, rest one at 2000 as #2 and release 500 paise. |
+| `ACCOUNT 1` | Inspect the buyer without consuming an order ID. |
+| `CANCEL 1 2` | Release 10,000 paise. Available cash becomes 10,500. |
+| `LIMIT 2 SELL 1 2100` | Offer the seller's last unit as #4. |
+| `MARKET 1 BUY 2 10500` | Buy one at 2100. Expire one with NoLiquidity because the book is empty. |
+| `PORTFOLIO` | Show all accounts in trader ID order and end with EndPortfolio. |
+
+In the output, cash and units are **available** assets. Add held_cash and held_units respectively to get ownership totals. Cost is the total remaining basis in paise. All monetary fields except mark_ticks are in paise. The last trade is an indicative mark, not a guarantee that the position can be sold for that amount.
+
+The demo starts and ends with 20,000 paise and two units across both traders. Trader 1 pays 9,500 + 10,500, holds both units worth 21,000 at the last trade, and has 1,000 unrealized profit. Trader 2 receives 20,000 against 18,000 of opening cost and realizes 2,000. P&L need not sum to zero because inventory has been revalued. Revaluation creates neither cash nor units.
+
+### Design and verification notes
+
+[FundedSession](src/funded.rs) keeps the original book read-only outside the transaction boundary. A Pending value carries the exact reservation into settlement. Each fill identifies its maker's owner even if the order is gone from the final book. The [ledger](src/accounts.rs) uses checked debits, a sorted trader map and a deque of acquisition lots. Its separate scan of live orders and costs catches a stranded hold even if total cash still balances. Full cloning and reconciliation can become expensive with many open orders and acquisition lots. No throughput target has been tested.
+
+[The Python financial model](tests/funded_reference.py) stores total assets, derives holds from the flat list and reconstructs FIFO basis backwards from the newest purchases still owned. Rust consumes oldest lots forward. [The transcript audit](tests/verify_funded.py) also reconstructs obligations from the printed Rust queues, tests nonnegative balances, checks unchanged snapshots after rejects, and reconciles equity to opening value plus realized and unrealized P&L when marked.
+
+**Checkpoint.** Buy one lot at 80 ticks and two at 100. Sell two at 95. How can the sale be profitable while the remaining position shows a loss? The two sold costs are 400 and 500 paise against 950 received, giving +50 realized. The remaining 500-paise lot is marked at 475, giving −25 unrealized.

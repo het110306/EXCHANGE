@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phase 1D verified. Stopped before Phase 2.** SIM supports limits, owner cancellations, budgeted market buys and market sells. Target V1 date is 23 December 2026. All values are simulated.
+**Phase 2 verified.** Use `--funded` for simulated accounts, risk checks, settlement and FIFO P&L. [Run the demo](LEARNING.md#run-the-funded-demo). Target V1 date is 23 December 2026. All values are simulated.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -115,8 +115,8 @@ Each milestone requires its own tests and a matching extension of the Python ora
 | [x] | 1B · Cancel | Three sells of 2 at 100 from traders 1, 2, 3. Trader 9 cancelling #2 gives NotOwner. Trader 2 cancels #2 for 2. Repeat gives UnknownOrder. A fourth trader buying 3 takes 2 from #1 then 1 from #3. Cancelling filled #1 fails. Trader 3 cancels the last unit and the level disappears. |
 | [x] | 1C · Market | Empty market sell of 3 expires 3 with NoLiquidity. Against bids 2 at 101 and 1 at 100, sell 5 trades 2 then 1 and expires 2. Reproduce both budget examples in LEARNING.md and reject a zero budget. Verify market self-cross expiry. |
 | [x] | 1D · Generated comparisons | Run 100 fixed seeds × 1,000 commands. Save the first divergence with its shortest failing input prefix. Compare complete outcomes, queues and invariants after every command. |
-| [ ] | 2A · Holds | With ₹100 and no holdings, a buy for 2 at 1000 ticks reserves ₹100. Another buy for 1 at 1 tick and a sell for 1 both fail for insufficient available assets. Cancel the first bid and restore ₹100. |
-| [ ] | 2B · Settlement | A funded seller offers 1 at 1900 ticks. Buyer with ₹200 bids for 2 at 2000. Buyer ends with 1 unit, ₹100 held and ₹5 available after spending ₹95. Cancel to free all ₹105. Reconcile both parties and test budget releases. |
+| [x] | 2A · Holds | With ₹100 and no holdings, a buy for 2 at 1000 ticks reserves ₹100. Another buy for 1 at 1 tick and a sell for 1 both fail for insufficient available assets. Cancel the first bid and restore ₹100. |
+| [x] | 2B · Settlement | A funded seller offers 1 at 1900 ticks. Buyer with ₹200 bids for 2 at 2000. Buyer ends with 1 unit, ₹100 held and ₹5 available after spending ₹95. Cancel to free all ₹105. Reconcile both parties and test budget releases. |
 | [ ] | 3A · Replay | Capture initial state and command history. Replay 100 seeds × 1,000 commands, comparing exact ordered results and canonical state with Python. Verify duplicate request handling once explicit request IDs are introduced. |
 | [ ] | 3B · Baseline | Report reproducible local throughput and latency distributions separately for the core and CLI. Document compiler settings, workloads, command counts, repetitions and variability. |
 
@@ -156,4 +156,48 @@ python3 tests/generated.py
 | Rejected | 18,694 |
 | Total | 100,000 |
 
-The scenarios generated 44,944 trades. Expiries comprised 8,406 NoLiquidity, 5,182 Budget and 4,440 SelfTrade. Counts are per input stream, excluding repeat executions. These tests cover order quantities and budget ceilings. Financial conservation and account settlement remain deferred.
+The scenarios generated 44,944 trades. Expiries comprised 8,406 NoLiquidity, 5,182 Budget and 4,440 SelfTrade. Counts are per input stream, excluding repeat executions. These tests cover order quantities and budget ceilings. That campaign exercises the matching-only harness. See Phase 2 for the separate funded campaign.
+
+## Phase 2 · Accounts, reservations, risk and settlement · 19 December 2026
+
+- [x] Create simulated endowments before START. Freeze totals at START. Reject duplicates, invalid basis, overflow, unknown traders and late creation.
+- [x] Hold available cash or SIM units before matching. Reject unfunded full requests and prevent double spending. Reconcile holds against live orders.
+- [x] Settle executions in one in-memory transaction. Test a forced failure on the second fill, preserving both original queues, index, accounts and mark.
+- [x] Verify refunds after improvement, cancellation, partial execution, budget expiry, insufficient depth and self-cross prevention.
+- [x] Report FIFO cost, realized and unrealized P&L and marked equity. Use NA when inventory has no last trade.
+- [x] Retain Phase 1 tests and separately audit at least 100,000 funded commands.
+
+### Reproduce the results
+
+```sh
+source "$HOME/.cargo/env"
+cargo test --offline --locked
+cargo test --offline --locked --release
+python3 tests/verify.py
+python3 tests/generated.py
+python3 tests/verify_funded.py
+python3 tests/generated_funded.py
+```
+
+| Gate | Observed result |
+|---|---|
+| Rust | 34 passed in each profile, zero failed. All 26 original tests remained intact. |
+| Python fixed comparisons | All six matching-only groups and five funded tests passed against both binaries. |
+| Original campaign | The 100,000-command Phase 1D run retained its original digest and 44,944 trades. |
+| Funded campaign | Seeds 1000–1099, 16 accounts each, 1,000 trading commands per session. Both profiles matched Python for every report, order book and portfolio. Zero discrepancies. |
+
+CREATE, START and inspection commands are excluded from the 100,000 trading requests. Baselines come solely from starting allocations. After each trading request the audit checked total cash, total units, per-account availability and holds, and marked equity when defined. The 100,000 unique requests produced 33,158 trades. Counts below exclude the second profile's repeat.
+
+| Disposition | Count |
+|---|---:|
+| Rested | 29,081 |
+| Filled | 13,119 |
+| Cancelled | 4,651 |
+| Expired | 14,470 |
+| Rejected | 38,679 |
+
+Among rejects, 9,657 were InsufficientFunds and 8,833 were InsufficientInventory. Expiries included 5,114 Budget, 6,087 NoLiquidity and 3,269 SelfTrade. Requests include deliberately invalid and underfunded cases.
+
+Funded input SHA-256 including setup and inspections, Python 3.9.6, was `56fbd98be99bb996c86b90b9d709db3555378cebd85d87b7bc146947845f8fe9`. Use `python3 tests/generated_funded.py --seed 1004` for one scenario or add `--emit` to print its CLI input. On a per-command divergence the verifier writes the prefix to `target/funded-failure-<seed>.txt`.
+
+**Remaining boundary.** Single SIM instrument, simulated endowments, zero fees, immediate settlement and in-memory rollback. No persistent sessions, authentication, network or frontend. Phase 3 has not started.

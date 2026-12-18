@@ -223,4 +223,4 @@ A student can build a convincing, inspectable exchange simulator on a laptop. Pr
 
 **Checkpoint answer.** A and B sell 70 in total. C keeps all 50 at ₹100.10. The buyer rests 15 at ₹100.05 ahead of D and E by price. The spread is now ₹0.05. Cash spent is ₹7,003.50 and the remaining hold is ₹1,500.75. The same incoming limit order acted first as a taker and then as a maker.
 
-**Phase 1D update.** The single-instrument CLI supports limit orders, owner cancellations and market orders. See [the lessons](LEARNING.md) and [verified milestones](ROADMAP.md). Work stops before accounts, networking and frontend development.
+**Phase 2 update.** Funded simulated accounts, order reservations, atomic settlement and FIFO P&L are available through the single-instrument CLI. See [the demo](LEARNING.md#run-the-funded-demo) and [verified milestones](ROADMAP.md). Work stops before replay infrastructure, networking and frontend development.
