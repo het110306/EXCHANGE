@@ -72,3 +72,30 @@ Five fresh processes per mode, 100 warm-up orders each. One in-flight order, pre
 Python perf_counter_ns starts immediately before each HTTP request. HTTP latency ends after reading the entire response body, before parsing JSON. Those trials have no feed subscribers. Durable mode includes canonical state checksums and one file sync per order. The separate feed trial has one authenticated subscriber. Timing ends at the decoded WebSocket update, then the client reads the HTTP reply before continuing. Either transport can deliver first. These measurements describe different endpoints and client work. Their difference cannot isolate network overhead.
 
 Throughput counts all measured orders divided by total loop time including response validation. Each trial checked sequences and expected dispositions. This serial test includes Python and OS scheduling, excludes startup and recovery and imposes no independent arrival schedule. It does not establish saturation capacity, tail latency under bursts, heavy books or many subscribers. Session copying and durable checksumming scale with growing history. The shorter durable workload also has a shorter history.
+
+## Phase 7 · Agent laboratory
+
+Gateway revision 95b21b1, Apple M5 development Mac (10 cores, 16 GiB), macOS 27.2.1, Rust 1.100.1 native release with overflow checks. Run from the repository root.
+
+```sh
+source "$HOME/.cargo/env"
+cargo test --manifest-path gateway/Cargo.toml --offline --locked --release -- --ignored --nocapture --test-threads=1
+```
+
+### Population measurements
+
+[Trial data](agents-trial.csv) from three runs per active population. The same seed 1977 and 30/10/10/20/10/20 percent mix in maker, momentum, reversion, noise, fundamental and taker order. All trials pre-fund the same 102 accounts including the two humans. Each measures 2,000 consecutive unpaced decisions in a fresh session with horizon 2,001 to exclude terminal cleanup. Median elapsed time, rates calculated from that median. Commands include agent cancels, submissions and rejects. Trade counts count each match once.
+
+| Active | Elapsed ms | Decisions/s | Commands | Commands/s | Trades |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 35.123 | 56,944 | 2,974 | 84,675 | 1,027 |
+| 50 | 40.157 | 49,804 | 2,652 | 66,040 | 1,399 |
+| 100 | 47.823 | 41,821 | 2,628 | 54,952 | 1,387 |
+
+Rust Instant covers Writer::advance including shuffled scheduling, decisions, cancellations, full-copy risk and settlement, receipts, agent statistics and equity sampling. No pacing sleeps, WebSocket subscribers, UI rendering, HTTP polling, persistence or final audit in the timed region. No explicit warm-up or CPU isolation. The ledger capacity stays fixed. Varying the active population changes strategy interaction, outstanding depth, fill mix and sampling work. This is a short repeatable exercise. The wall-clock lab limits the target to 100 turns/s, and actual cadence includes processing and timer overhead.
+
+### Inventory experiment
+
+[Thirty paired seeds](agents-pair.csv), 1 through 30, ten agents each, 600 decisions per run and the default parameters. For the three makers, sum abs(final units − 40) over the nine maker-symbol positions. Compare skew zero with skew three, which shifts the center by three ticks per ten excess units before integer truncation. Both variants use the same seed for scheduling and the same private streams. The execution paths change in response to different orders.
+
+Mean absolute terminal deviation totaled 39.4 lots with symmetric quoting and 25.4 with skew. The skew variant ended lower in 28 pairs, higher for seed 3 (15 versus 13), and tied for seed 8 (17 each). This descriptive result is specific to this generator, metric and horizon. It says nothing on its own about expected profit or external markets.

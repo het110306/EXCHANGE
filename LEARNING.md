@@ -424,3 +424,42 @@ The footer uses processed commands divided by process uptime and the gateway's m
 **Inventory and liquidity.** Portfolio weights use marked value divided by total equity, including reserved assets. Truncating each percentage can leave a small rounding residual. The order table's notional uses remaining quantity at the limit. The microstructure table pairs levels by rank from each best quote. Its size histogram counts individual executions. One incoming order can therefore contribute several observations. Empty prices on the heatmap mean no resting size at that sampled price. Each column has equal width regardless of elapsed time.
 
 **Monitoring.** The System workspace keeps up to 90 health observations in browser memory, polled every two seconds. Each bar shows the process average reported or derived at that poll. Hover for process uptime and value. The throughput average can fall while the exchange is idle. The mean service time excludes transport and queue delay. Sequence numbers shown by the WebSocket and a separate HTTP poll are captured at different moments. The feed checks continuity against the previous stream event. A difference between the two displays alone does not establish packet loss.
+
+## Phase 7 · Artificial markets
+
+### What generates prices?
+
+An agent-based model specifies local rules and an interaction mechanism. We can prescribe a maker's willingness to sell without knowing whether a buyer will reach that ask. An execution requires two eligible orders, risk approval and a crossing price. Queue position, budget expiry and the identity of the resting party determine the outcome. If every participant submits only market orders to an empty book, there are no prints. That is a useful control experiment.
+
+[The scheduler](gateway/src/agents/mod.rs) advances one trader decision per step. Each round permutes the population using Fisher–Yates. Each selected agent chooses one instrument, cancels its own previous quotes there, reads the resulting book and decides once. Other symbols keep their quotes. One decision can create zero, one or two new orders. Each cancel and submission, including a rejection, consumes its own exchange sequence. Reading and waiting do not. Manual instructions can enter between steps. A manual fill immediately updates the passive agent's fill count.
+
+[The strategy module](gateway/src/agents/strategy.rs) uses a private SplitMix64 stream per agent initialized with (seed × 2³² + one-based agent index), and a separate shuffle stream initialized with seed. Draws reduce unsigned integers modulo the requested range, introducing a tiny modulo bias unless the range divides 2⁶⁴. These are reproducible pseudo-random choices. Each trader gets its own order cap drawn from 1 through max_lots, then draws q from 1 through that cap each turn. A private integer valuation bias is drawn from −8 through +8 ticks. The fixed seed, initial venue, configuration and same ordered manual interventions determine the trace. Wall-clock pacing never enters a signal. Identical random seeds alone cannot reproduce unscheduled human interaction.
+
+### Six strategy rules
+
+Let p be the last print in ticks or the opening reference B before any trade. B = (500, 130, 580) for ALPHA, BETA and GAMMA. These values are also opening FIFO cost bases. They never generate a print by themselves. Let b and a be the best bid and ask after removing the selected agent's prior quotes. A market buy reserves q × (a + 5) × tick_paise, using p when no ask exists. This is a total spending ceiling. A sell must reserve all q units. Each rule uses the same funding checks and maker-price matching as manual trading.
+
+| Family | Local rule and units | Default |
+|---|---|---|
+| Maker | m = floor((a+b)/2) when both sides exist, otherwise p. For total position I, center c = m − trunc(skew × (I−40)/10). Clip c to keep c±d within positive u32 ticks. Bid q at c−d and offer q at c+d. Each leg is a separate limit. | d = 2 ticks, skew = 3 |
+| Momentum | With W prints, D = newest price − oldest of those W prices. Buy aggressively when D ≥ d and sell when D ≤ −d. Otherwise wait. | W = 8, d = 2 ticks |
+| Reversion | For the latest W prints use their population mean μ and standard deviation σ. Buy below μ, sell above μ when absolute z = abs(p−μ)/σ ≥ d/100. Wait during warmup, zero variance or zero deviation. | d = 100, one standard deviation |
+| Noise | Draw buy or sell with equal probability. With probability d/100 submit a market order. Otherwise post a limit at p plus a uniformly drawn offset from −4 to +4 ticks. Limits are clipped to the tick range. | d = 45% |
+| Fundamental | Static private value V = B + bias. Submit a buy limit at V if V−p ≥ d or sell limit at V if p−V ≥ d. The perceived edge may never execute. | d = 2 ticks |
+| Taker | Always submit a market order for q lots. A Bernoulli draw selects buy with probability d/100 and sell otherwise. Thin liquidity may expire the remainder. | d = 50% |
+
+**Why skew inventory?** At m = 500, d = 2 and I = 50 the default maker shifts its center down three ticks. Its bid is 495 and ask is 499. It is willing to sell more cheaply and pays less for additional exposure. Both prices might still be unattractive to the other traders. The quote can cross if conditions warrant it.
+
+**Exact statistical decisions.** For S = Σpᵢ and Q = Σpᵢ², σ² = (WQ − S²)/W². Compare 10000(Wp − S)² with d²(WQ − S²) using i128. This avoids a floating-point threshold decision. The implementation bounds W at 64 and trades on historical prices only. The displayed volatility uses the same variance identity on price changes with integer square root and truncation to 0.01 tick. It is an event-based dispersion estimate with at least two changes, without annualization.
+
+### Performance and experimental design
+
+Each simulation account starts with ₹5,000 and 40 units per instrument. All 100 accounts are created before START. Dormant accounts do nothing. Together with manual accounts the closed system has 50,200,000 paise and 4,020 units of each asset. Opening inventory can be worth more or less at the first actual mark. Marked equity uses existing FIFO accounting, including held cash and held stock. Equity is unknown until every open position can be marked.
+
+From the first valid equity E, maintain peak H = max(H,E) and maximum drawdown = max(previous, floor(10000(H−E)/H)) basis points for H positive. Sample at initialization, after logical steps and after intervening manual executions while active. Multiple samples at one step share a horizontal coordinate and the curve retains the latest at that step. The peak and drawdown cover the run even when older curve points roll off. Stop ends sampling. Continued manual trading can still change current marks. The equity axis fits the observed range. Always read absolute rupee values before interpreting a steep line.
+
+Fills count executions involving each trader, including passive fills. Summing all agent fills double counts trades between agents. Orders and rejection rates exclude cancels. An expiry on an empty book is an accepted order with no execution. Group profit is summed across members and depends on population size. A positive result in this toy market is not evidence of a real trading advantage.
+
+The [paired experiment](benchmarks/README.md#phase-7--agent-laboratory) changes only maker inventory skew. Compare final absolute deviation across matched seeds. A smaller terminal deviation can coexist with larger losses, so it is important to choose the outcome before comparing variants.
+
+**Checkpoint.** How many trader turns occur in 2,000 steps with 100 agents? Each sees 20 turns, distributed randomly across three symbols. With 10 agents each sees 200. A fixed-step comparison controls total decisions and changes individual trading opportunities.

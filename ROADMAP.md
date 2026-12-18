@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phases 0–6.1 verified.** [Run the local gateway](README.md#phase-5-quick-start). [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
+**Phases 0–7 verified. [Launch the agent lab](README.md#phase-7--agent-laboratory).** [Run the local gateway](README.md#phase-5-quick-start). [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -263,3 +263,14 @@ Build the release binary, then run `python3 tests/replay.py` and `python3 tests/
 - [x] [Actual captures](README.md#phase-61--institutional-workstation) at 1280 × 800 and 1440 × 900. Trading, depth, liquidity, portfolio, microstructure and system passed 12 fit and scroll checks. Additional crosshair capture at 1440 × 900. Only the frontend checks were repeated for 6.1.
 
 Browser history and panel settings are local to the current view. The session badge tracks demo initiation within this login. Durable recordings do not carry a seed flag. System charts show process averages. Full historical backfill and chart recreation on updates remain scaling limits. Phase 7 awaits approval.
+
+## Phase 7 · Autonomous agents and artificial markets
+
+- [x] Six signal families, configurable populations, independent pre-funded accounts, a shuffled logical scheduler and finite pacing. [Rules and units](LEARNING.md#phase-7--artificial-markets).
+- [x] Reproduce the same full canonical engine state and agent report at different speeds in the deterministic step harness. Confirm a different seed diverges. Compare two independent 100-step API runs. Exercise manual maker fills, manual entry while running and both unfunded buy and sell rejections.
+- [x] Independently sum cash, per-symbol inventory and live commitments. In a 100-agent 10,000-step test the engine processed 13,492 commands and 6,848 trades. Verified at most two live orders per agent per symbol and rolling 120-entry limits. The maximum configured autonomous work is 40,600 commands including final cleanup. A single writer deadline prevents timer backlog.
+- [x] [Experiment results](benchmarks/README.md#phase-7--agent-laboratory) cover 10, 50 and 100 active agents and 30 paired inventory experiments.
+- [x] 38 core and nine regular gateway Rust tests passed per profile. Both opt-in experiments ran separately in release. All 19 fixed Python groups, eight previous network tests, three lab tests and all four earlier 100,000-command campaigns passed.
+- [x] Production build, 16 calculation assertions and both Chrome workflows passed. [AGENTS at 1440 × 900](terminal/shots/agents.png) and [1280 × 800](terminal/shots/agents-1280.png) show a paused 50-agent run. The browser submitted a manual limit during the run and checked selection, stepping, stop and layout. Original trading, login, risk, reconnect, gap recovery and layout tests passed.
+
+Limits include one bounded in-memory experiment per process, no persistent agent scheduler state, browser polling every 600 ms while the workspace is active and an unchanged Vite size warning (872.77 kB JS, 290.48 kB gzip). Autonomous growth is bounded by the turn limit. The original manual history and retry cache still grow with manual requests. Full-state copies and scanning active portfolios remain deliberate costs. No claim of calibration to real markets. Phase 8 awaits approval.

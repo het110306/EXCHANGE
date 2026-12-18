@@ -2,6 +2,18 @@
 
 Local, single-writer exchange simulator. All instruments and money are synthetic. No real trading connections or external services. The Rust CLI and engine use only the standard library. The separate [gateway](gateway/API.md) package adds Axum, Tokio, Serde and serde_json.
 
+## Phase 7 · Agent laboratory
+
+[Launch the workstation](#launch) and log in. Press **5** or select **Agents** before loading the fixed demo. Select 10, 50 or 100 active agents and a seed. **Prepare** starts paused, **Step** gives one trader a turn and **Resume** starts automatic pacing. Alternatively choose **Start** directly. Adjust Speed while running. Pause keeps orders live. Stop and the step limit withdraw the remaining agent orders. For a new experiment stop the launcher and run `npm start` again. Each launch starts with fresh funds.
+
+The simulation continues while you use the other tabs or close the browser, up to the configured horizon. Press **1** to submit a manual order against the same book. Return to **5**, pause and click a ledger row for its equity curve. Hover inventory for held units and activity outcomes for full reasons. Prices in the AGENTS workspace use ticks. Cash, equity and P&L use rupees. σ ΔP measures the dispersion of up to 64 recent price changes in ticks. Unmarked values display —.
+
+For a reproducible baseline, use a clean session with identical parameters and no manual or demo orders. Agent capital is independent of the two human accounts. One in-memory run per launcher is supported. The standard durable gateway remains available separately for manual sessions.
+
+- [Strategy rules and assumptions](LEARNING.md#phase-7--artificial-markets)
+- [Agent controls and API contract](gateway/API.md#phase-7-lab-extension)
+- [Population measurements and paired experiment](benchmarks/README.md#phase-7--agent-laboratory)
+
 ## Phase 6 · Trading terminal
 
 ### Phase 6.1 · Institutional workstation
@@ -12,8 +24,9 @@ Local, single-writer exchange simulator. All instruments and money are synthetic
 | Portfolio | [Open](terminal/shots/portfolio.png) | [Open](terminal/shots/portfolio-1280.png) |
 | Microstructure | [Open](terminal/shots/microstructure.png) | [Open](terminal/shots/microstructure-1280.png) |
 | System | [Open](terminal/shots/system.png) | [Open](terminal/shots/system-1280.png) |
+| Agents | [Open](terminal/shots/agents.png) | [Open](terminal/shots/agents-1280.png) |
 
-Press **1–4** for the workspaces in that order. Press **/** to focus the command bar. Enter a workspace name, a symbol or Price, Depth or Liquidity and press Enter. Escape returns focus to the workspace. Commands only navigate. No keyboard shortcut submits an order.
+Press **1–5** for the workspaces in that order. Press **/** to focus the command bar. Enter a workspace name, a symbol or Price, Depth or Liquidity and press Enter. Escape returns focus to the workspace. Commands only navigate. No keyboard shortcut submits an order.
 
 Drag the divider between the price chart and depth ladder to resize the left column. Double-click to restore its width. The chart buttons toggle VWAP, SMA10 and SMA20. Hover for [linked price and volume details](terminal/shots/crosshair.png). The [depth curve](terminal/shots/depth.png) cumulates displayed lots. The [liquidity heatmap](terminal/shots/liquidity.png) covers the latest 160 observations for the selected symbol.
 
@@ -31,9 +44,9 @@ npm run build
 npm start
 ```
 
-Open the printed loopback address. Paste the entire private token pair into the login field. Keep the console private. Click **Load seeded demo** once in the empty session and wait for sequence 1488. The finite script uses two simulated accounts, with no background traders. Select a symbol, zoom the price chart with the wheel, inspect Depth or Liquidity, then click a price in the book to fill a limit ticket. Prices and market buy budgets are in rupees. Quantities are whole lots. Use the account switch at the top right to change traders.
+Open the printed loopback address. Paste the entire private token pair into the login field. Keep the console private. For the separate fixed Phase 6 walkthrough, click **Load seeded demo** once in the empty session and wait for sequence 1488. The finite script uses two simulated accounts, with no background traders. Select a symbol, zoom the price chart with the wheel, inspect Depth or Liquidity, then click a price in the book to fill a limit ticket. Prices and market buy budgets are in rupees. Quantities are whole lots. Use the account switch at the top right to change traders.
 
-The launcher starts a fresh memory gateway on 127.0.0.1:8080 and Vite preview on 127.0.0.1:4173. Stop with Control-C. For later launches use `cd terminal && npm start` from the root. Reloading requires login and resets observed depth history. For a separately started durable gateway use `npm run dev` inside terminal and paste both gateway tokens separated by a space in account order. Never expose these services beyond localhost.
+The launcher starts a fresh --lab gateway on an OS-assigned loopback port and Vite preview on 127.0.0.1 starting at port 4173. Use the printed URL. Stop with Control-C. For later launches use `cd terminal && npm start` from the root. Reloading requires login and resets observed depth history. For a separately started durable gateway use `npm run dev` inside terminal and paste both gateway tokens separated by a space in account order. Never expose these services beyond localhost.
 
 Run `npm test` inside terminal after building. The test uses an OS-assigned gateway port, Vite preview starting from port 4180, installed Chrome, disposable credentials and an isolated fresh in-memory server. Regenerates screenshots with live process metrics. The terminal is designed for a desktop display of at least 1100 pixels wide and 725 pixels high.
 
@@ -123,6 +136,7 @@ cargo test --locked --offline --manifest-path gateway/Cargo.toml
 cargo test --locked --offline --release --manifest-path gateway/Cargo.toml
 cargo build --locked --offline --release --manifest-path gateway/Cargo.toml
 python3 gateway/verify.py
+python3 gateway/verify_agents.py
 cargo test --locked --offline
 cargo test --locked --offline --release
 python3 tests/verify.py
