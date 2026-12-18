@@ -414,3 +414,13 @@ At sequence 1488 the best bid and ask are 510 and 512 ticks. At five paise per t
 **Checkpoint.** If the best ask is cancelled, which of VWAP, spread and last execution price can change immediately? Only spread can change. If the last ask disappears, spread and midpoint become unknown.
 
 The footer uses processed commands divided by process uptime and the gateway's mean service duration. A session left idle shows a declining average throughput. The Phase 5 benchmark separately measures client round trips. Account equity and FIFO gains are projections supplied directly by Rust.
+
+## Phase 6.1 · Workstation analytics
+
+**VWAP and moving averages answer different questions.** The amber line uses every print since the session opened, weighted by executed lots. At each bar boundary, divide the running sum of price times quantity by running volume. The last point includes the forming bar. A 10-bar simple moving average gives each of the most recent ten closes equal weight. SMA20 uses twenty closes. For a 5-fill chart the 10-bar window spans 50 executions when complete. Before enough bars exist the line is absent. Changing the bar size changes the moving averages and where VWAP is sampled. The final VWAP stays the same.
+
+[The model](terminal/model.ts) keeps integer numerators and denominators in ticks until [chart projection](terminal/Chart.tsx). The execution ticket still converts rupees to exact paise and rejects off-grid limits. Example check — one lot at 100 ticks and three at 104 have VWAP 103 ticks. The mean of those two prices is 102.
+
+**Inventory and liquidity.** Portfolio weights use marked value divided by total equity, including reserved assets. Truncating each percentage can leave a small rounding residual. The order table's notional uses remaining quantity at the limit. The microstructure table pairs levels by rank from each best quote. Its size histogram counts individual executions. One incoming order can therefore contribute several observations. Empty prices on the heatmap mean no resting size at that sampled price. Each column has equal width regardless of elapsed time.
+
+**Monitoring.** The System workspace keeps up to 90 health observations in browser memory, polled every two seconds. Each bar shows the process average reported or derived at that poll. Hover for process uptime and value. The throughput average can fall while the exchange is idle. The mean service time excludes transport and queue delay. Sequence numbers shown by the WebSocket and a separate HTTP poll are captured at different moments. The feed checks continuity against the previous stream event. A difference between the two displays alone does not establish packet loss.

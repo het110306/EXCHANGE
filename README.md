@@ -4,7 +4,22 @@ Local, single-writer exchange simulator. All instruments and money are synthetic
 
 ## Phase 6 · Trading terminal
 
-[Trading screenshot](terminal/shots/trading.png) · [Depth](terminal/shots/depth.png) · [Liquidity](terminal/shots/liquidity.png) · [Portfolio](terminal/shots/portfolio.png)
+### Phase 6.1 · Institutional workstation
+
+| Workspace | 1440 × 900 | 1280 × 800 |
+|---|---|---|
+| Trading | [Open](terminal/shots/trading.png) | [Open](terminal/shots/trading-1280.png) |
+| Portfolio | [Open](terminal/shots/portfolio.png) | [Open](terminal/shots/portfolio-1280.png) |
+| Microstructure | [Open](terminal/shots/microstructure.png) | [Open](terminal/shots/microstructure-1280.png) |
+| System | [Open](terminal/shots/system.png) | [Open](terminal/shots/system-1280.png) |
+
+Press **1–4** for the workspaces in that order. Press **/** to focus the command bar. Enter a workspace name, a symbol or Price, Depth or Liquidity and press Enter. Escape returns focus to the workspace. Commands only navigate. No keyboard shortcut submits an order.
+
+Drag the divider between the price chart and depth ladder to resize the left column. Double-click to restore its width. The chart buttons toggle VWAP, SMA10 and SMA20. Hover for [linked price and volume details](terminal/shots/crosshair.png). The [depth curve](terminal/shots/depth.png) cumulates displayed lots. The [liquidity heatmap](terminal/shots/liquidity.png) covers the latest 160 observations for the selected symbol.
+
+The header identifies the finite demo when run from this login. Live simulation refers to a connected local simulated session, including existing sessions whose seed origin the gateway cannot identify. Reconnecting replaces the book and history and clears the local depth window. The status bar reports the feed sequence, process throughput and service time. [Reading the analytics](LEARNING.md#phase-61--workstation-analytics).
+
+### Launch
 
 From the repository root on this Mac with Node 24 and Rust available, run the following. The frontend dependencies are installed locally. On a fresh checkout first run `npm ci --ignore-scripts --prefix terminal` and fetch the locked gateway crates as described below.
 
@@ -20,7 +35,7 @@ Open the printed loopback address. Paste the entire private token pair into the 
 
 The launcher starts a fresh memory gateway on 127.0.0.1:8080 and Vite preview on 127.0.0.1:4173. Stop with Control-C. For later launches use `cd terminal && npm start` from the root. Reloading requires login and resets observed depth history. For a separately started durable gateway use `npm run dev` inside terminal and paste both gateway tokens separated by a space in account order. Never expose these services beyond localhost.
 
-Run `npm test` inside terminal after building, with both launcher ports free. Uses installed Chrome, disposable credentials and an isolated fresh in-memory server. Regenerates screenshots with live process metrics. The terminal is designed for a desktop display of at least 1020 pixels wide.
+Run `npm test` inside terminal after building. The test uses an OS-assigned gateway port, Vite preview starting from port 4180, installed Chrome, disposable credentials and an isolated fresh in-memory server. Regenerates screenshots with live process metrics. The terminal is designed for a desktop display of at least 1100 pixels wide and 725 pixels high.
 
 ## Phase 5 quick start
 

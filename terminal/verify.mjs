@@ -1,7 +1,7 @@
 import {chromium} from 'playwright-core'
 import {start} from './launch.mjs'
 import assert from 'node:assert/strict'
-const {keys,url,close}=await start()
+const {keys,url,close}=await start(true)
 let browser
 try{
  browser=await chromium.launch({channel:'chrome',headless:true})
@@ -11,7 +11,29 @@ try{
  page.on('pageerror',e=>{errors.push(e);console.log(e.message)})
  const click=name=>page.getByRole('button',{name:new RegExp("^"+name+"$","i")}).first().click()
  const wait=text=>page.getByText(text,{exact:false}).first().waitFor()
- const shot=async name=>{await page.waitForTimeout(300);await page.screenshot({path:'shots/'+name+'.png',fullPage:true})}
+ const shot=async name=>{
+   for(const [width,height] of [[1280,800],[1440,900]]){
+     await page.setViewportSize({width,height})
+     await page.mouse.move(1,1)
+     await page.waitForTimeout(350)
+     const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('section,nav,header,footer,.metrics,.scroll')].filter(el=>
+       el.scrollWidth>el.clientWidth+1||(!el.classList.contains('scroll')&&el.scrollHeight>el.clientHeight+1)
+     ).map(el=>[el.className,el.clientWidth,el.scrollWidth,el.clientHeight,el.scrollHeight]))
+     assert.deepEqual(overflow,[],name+' '+width+' overflow')
+     for(const scroll of await page.locator('.scroll').all()){
+       const canScroll=await scroll.evaluate(node=>{
+         if(node.scrollHeight<=node.clientHeight)return true
+         node.scrollTop=node.scrollHeight
+         const ok=node.scrollTop>0&&node.querySelector('tr:last-child').getBoundingClientRect().bottom<=node.getBoundingClientRect().bottom+1
+         node.scrollTop=0
+         return ok
+       })
+       assert.ok(canScroll,name+' '+width+' table scroll')
+     }
+     console.log(name,width,'fit and scroll passed')
+     await page.screenshot({path:'shots/'+name+(width===1280?'-1280':'')+'.png'})
+   }
+ }
  const api=async path=>(await fetch(url+'v1/'+path,{headers:{Authorization:'Bearer '+keys[0]}})).json()
  await page.addInitScript(()=>{const Base=WebSocket;window.WebSocket=class extends Base{constructor(...args){super(...args);window.ws=this;window.connections=(window.connections||0)+1}}})
  await page.goto(url)
@@ -37,6 +59,27 @@ try{
  assert.equal(await page.locator('.metrics span').nth(3).textContent(),amt(Math.round(vw)))
  await click('Depth');await shot('depth')
  await click('Liquidity');await shot('liquidity')
+ await click('Price')
+ await page.locator('.studies button').last().click()
+ await page.locator('.canvas canvas').first().hover()
+ await page.waitForTimeout(200)
+ await page.screenshot({path:'shots/crosshair.png'})
+ await page.locator('.studies button').last().click()
+ const split=await page.locator('.split').boundingBox()
+ const width=()=>page.locator('.graph').evaluate(e=>e.clientWidth)
+ const initial=await width()
+ await page.mouse.move(split.x+3,split.y+10)
+ await page.mouse.down(); await page.mouse.move(split.x-55,split.y+10);await page.mouse.up()
+ assert.ok(await width()<initial)
+ await page.locator('.split').dblclick()
+ await page.keyboard.press('/')
+ await page.getByLabel('Command').fill('BETA');await page.keyboard.press('Enter')
+ await wait('Buy BETA')
+ await page.locator('.strip button').first().click()
+ await page.keyboard.press('3')
+ await wait('Level analysis')
+ await shot('microstructure')
+ await click('System');await shot('system')
  await click('Portfolio');await shot('portfolio')
  assert.equal(await page.locator('.metrics span').first().textContent(),amt(s.portfolio.equity_paise))
  await page.locator('.switch').click();await wait('Account 02');await wait('WS Synced')

@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phases 0–6 verified.** [Run the local gateway](README.md#phase-5-quick-start). [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
+**Phases 0–6.1 verified.** [Run the local gateway](README.md#phase-5-quick-start). [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -253,3 +253,13 @@ Build the release binary, then run `python3 tests/replay.py` and `python3 tests/
 - [x] 38 core and four gateway Rust tests passed per profile, 19 fixed Python groups and eight network tests passed. The earlier long campaigns were not repeated for these frontend-only changes.
 
 **Limitations.** The market tape reports sequence and order IDs without timestamps or trader-level side attribution. Bars use fills and the heatmap uses only locally observed depth. Account switching opens a fresh stream. Credentials and any pending retry are held in tab memory. The launcher is for a trusted local user with both account tokens. The production bundle triggers Vite's chunk-size warning (853.36 kB JS, 284.33 kB gzip). History backfill, full trade list rendering and chart recreation on updates can become expensive. No sustained frontend load test. Phases 7 and 8 remain pending.
+
+## Phase 6.1 · Institutional financial workstation
+
+- [x] Replace card-based watchlist and wide controls with a ticker, command navigation, adjustable trading divider, execution ticket, order notionals, synchronized chart reads and persistent status.
+- [x] Add optional cumulative VWAP and 10/20-bar moving averages, portfolio weights, depth analysis, execution-size distribution, and gateway monitoring. No Rust changes or added dependencies.
+- [x] TypeScript and Vite production build passed. JS bundle 864.22 kB minified and 287.73 kB gzip. The Vite size warning remains.
+- [x] 16 model assertions passed and Chrome completed the Phase 6 trading workflow through sequence 1493, including duplicate-click suppression, account isolation views, risk rejections, market execution, cancellation, socket closure and injected gap recovery. Tested command navigation, divider resizing and overlays. The browser suite now launches its own isolated gateway because the standard port was occupied.
+- [x] [Actual captures](README.md#phase-61--institutional-workstation) at 1280 × 800 and 1440 × 900. Trading, depth, liquidity, portfolio, microstructure and system passed 12 fit and scroll checks. Additional crosshair capture at 1440 × 900. Only the frontend checks were repeated for 6.1.
+
+Browser history and panel settings are local to the current view. The session badge tracks demo initiation within this login. Durable recordings do not carry a seed flag. System charts show process averages. Full historical backfill and chart recreation on updates remain scaling limits. Phase 7 awaits approval.
