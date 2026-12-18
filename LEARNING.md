@@ -106,3 +106,108 @@ Return to the book after command 2. Trader 22 now submits a buy for 6 at 2002. W
 Trader 22 buys 4 from trader 11 at 2000. Its incoming 2 expire with SelfTrade. Its original sell of 3 remains unchanged at the front. At 1999 the price does not cross, so all 6 rest as a bid. Opposite orders from one trader may coexist at noncrossing prices.
 
 </details>
+
+## Phase 1A · From command to queue
+
+### Run it
+
+From the repository root, load the existing Rust environment and replay the demo.
+
+```sh
+source "$HOME/.cargo/env"
+cargo run --offline --locked --quiet < examples/demo.txt
+```
+
+For an interactive session, run `cargo run --offline --locked --quiet` without the file. The terminal waits quietly for input. Type one order and press Return. Use Control-D on a new line to exit. Each run starts empty. Type only commands, without prompts or comments.
+
+The fields are `LIMIT trader_id BUY|SELL lots price_ticks`. One tick equals 5 simulated paise. In `ASKS 2000[#1:T11x4,#2:T22x3]`, the ask is ₹100.00. Trader 11's order #1 has four lots ahead of trader 22's three. A dash means no orders on that side.
+
+The third command of [the demo](examples/demo.txt) prints this exact report.
+
+```text
+SIM #3
+TRADE maker=1 taker=3 lots=4 ticks=2000
+TRADE maker=2 taker=3 lots=1 ticks=2000
+Filled
+BIDS -
+ASKS 2000[#2:T22x2]
+```
+
+**Filled refers to #3.** Maker #2 still has two lots. The final command #4 buys those two and becomes the only bid for one lot at 2001.
+
+### Read the Rust implementation in execution order
+
+1. [The CLI](src/main.rs) splits a line into five fields. A slice pattern checks the command shape. The generic function `positive<T: FromStr>` lets the field's destination type select the numeric range. `?` returns a validation error early. Blank lines never reach the sequencer.
+2. [The library](src/lib.rs) accepts a `Result<LimitOrder, Rejection>`. Both variants consume one sequence. `checked_add` produces `None` at the end of the ID range, so the session stops before mutation. Only a valid order enters `match_limit`. A rejected command cannot modify either queue.
+3. `Lots` and `PriceTicks` wrap nonzero integers. These distinct types prevent accidentally swapping the price and quantity on input. The compiler derives `Ord` for prices, allowing them to be tree keys. The mutable remainder uses a plain u32 because matching can reduce it to zero.
+4. Rust permits separate mutable borrows of the bid and ask maps because they are different fields. A single `match` assigns them the roles of same and opposite side. A buy takes the first ask entry. A sell takes the last bid entry. Each occupied entry gives access to its price and FIFO queue.
+5. `front_mut()` borrows the actual maker. The engine copies its ID into the trade, reduces both quantities by their minimum and finishes using that borrow. It can then pop a depleted maker and remove an empty level. A partially filled maker never leaves its queue. This is why no sorting is necessary to preserve its place.
+6. If lots remain after a price stop, `entry(...).or_default().push_back(incoming)` creates the queue if needed and moves the order into it. The CLI borrows the final book read-only to print both sides and flushes once per command.
+
+Each iteration either ends matching or consumes at least one of the two orders. The implementation looks up the best level on every fill. For F fills and P active levels, the tree work is O((F + 1) log(P + 1)) for a nonempty book, plus amortized constant work per fill. Scanning and printing N resting orders adds O(N) work. The CLI is a diagnostic view, so its elapsed time says little about matching latency alone.
+
+### How we know the result is right
+
+[The Python model](tests/reference.py) scans a list for the most competitive eligible order every time. For an incoming sell, minimizing the pair (−bid price, order ID) picks the highest bid and then the oldest order. For an incoming buy, minimize (ask price, order ID). Python uses signed arbitrary-precision integers here. The Rust matcher never negates an unsigned price.
+
+[The verifier](tests/verify.py) checks Rust output against Python, the hand-worked cases and repeated runs. It reconstructs each order's quantity from the trade lines and snapshots. For order #2 in the demo after #3, original 3 = filled 1 + live 2 + expired 0. After #4, original 3 = filled 3 + live 0 + expired 0.
+
+These are **order book invariants**. We can detect lost lots or invalid prices. **Financial conservation** requires tracking each trader's cash and holdings before and after settlement. Those balances do not exist in 1A. For the exact commands and test counts see [the verification record](ROADMAP.md#verification-record--18-december-2026).
+
+### Five experiments
+
+Start a fresh CLI for each block. Predict the final book before entering its last command.
+
+#### 1. Can a later order jump the queue?
+
+```text
+LIMIT 1 SELL 4 2002
+LIMIT 2 SELL 1 2000
+LIMIT 3 BUY 3 2005
+```
+
+Order #2 sells first despite arriving later. Then #1 sells two and keeps two. The buyer pays the makers' prices of 2000 and 2002 ticks.
+
+#### 2. Does a partial fill lose priority?
+
+```text
+LIMIT 1 BUY 5 2000
+LIMIT 2 BUY 4 2000
+LIMIT 3 SELL 3 2000
+LIMIT 4 SELL 3 2000
+```
+
+Order #4 sells two to #1 before selling one to #2. Only #2 remains with three.
+
+#### 3. From taker to maker
+
+```text
+LIMIT 1 SELL 2 2000
+LIMIT 2 SELL 3 2002
+LIMIT 3 BUY 5 2001
+LIMIT 4 SELL 1 1999
+```
+
+Order #3 takes two at 2000 and posts three at 2001. It then buys one as the maker at 2001. The spread ends at one tick.
+
+#### 4. A self-cross in the middle of a sweep
+
+```text
+LIMIT 1 SELL 2 2000
+LIMIT 2 SELL 3 2001
+LIMIT 3 SELL 5 2002
+LIMIT 2 BUY 7 2005
+```
+
+Two trade at 2000. The remaining five expire at trader 2's own ask. Both later asks survive.
+
+#### 5. Can a bad order steal priority?
+
+```text
+LIMIT 1 BUY 2 2000
+LIMIT 2 BUY 0 2001
+LIMIT 3 BUY 2 2000
+LIMIT 4 SELL 3 1999
+```
+
+Sequence #2 is rejected. The sell fills #1 for two and #3 for one. The surviving bid is #3 for one. The gap in IDs is deliberate.

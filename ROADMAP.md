@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phase 0 materials ready for review. Awaiting approval for 1A.** No engine, project scaffold, executable tests or dependency installs yet. A checked planning item means a specification exists. Implementation gates below are untested.
+**Phase 1A complete and verified. Stopped before 1B.** The executable handles limit orders for SIM only. All values are simulated.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -10,7 +10,7 @@ Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_P
 - [x] Specify the instrument, priority, lifecycle, sequencing, risk boundaries and overflow policy.
 - [x] Work through more than 12 input scenarios with expected results across 1A–2A.
 - [x] Define the Rust and Python verification boundary.
-- [ ] Obtain approval before starting 1A.
+- [x] Obtain approval before starting 1A.
 
 ### Environment inspected on 18 December 2026
 
@@ -23,18 +23,18 @@ Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_P
 | Git | 2.54.0, branch main, no commits at inspection |
 | Optional tools | rustfmt and Clippy components absent. Neither is a prerequisite for 1A. Ask before adding either. |
 
-Rust was absent from the initial shell PATH. Loading the existing environment with `source "$HOME/.cargo/env"` made `rustc --version` and `cargo --version` work in that shell. No persistent edits made. Version and path checks only. Compilation and linking will be verified at 1A. No external crates, Python packages, Node, database or services needed for the first milestones.
+Rust was absent from the initial shell PATH. Loading the existing environment with `source "$HOME/.cargo/env"` made `rustc --version` and `cargo --version` work in that shell. No persistent edits made. Version and path checks only. Phase 1A subsequently verified compilation and linking in both profiles. No external crates, Python packages, Node, database or services needed for the first milestones.
 
-## 1A · first working demonstration, proposed
+## 1A · first working demonstration
 
 **Goal** — enter four limit orders, watch trades and queue changes immediately, and independently check every step. Budget one small review for the Rust library and fixtures, then one for the thin terminal adapter and Python comparison. Stop after this demo for review.
 
-- [ ] One Cargo package, one library and a synchronous stdin/stdout executable. One in-memory SIM book. No runtime dependencies beyond the standard library.
-- [ ] Accept only `LIMIT <trader> <BUY|SELL> <lots> <price_ticks>`. Uppercase keywords, whitespace-separated fields, one nonblank line per command. No comments, clock, generated liquidity or background tasks.
-- [ ] Apply price-time priority, crossing at the resting price, partial execution, remainder insertion, self-cross prevention, input checks and sequence exhaustion rules from the [rulebook](LEARNING.md).
-- [ ] Print a sequenced outcome for each line. List trades in order with maker ID, taker ID, lots and ticks. Finish with Filled, Rested(lots), Expired(lots, reason) or Rejected(reason). Show both sides after every command, including rejects. Sort bids descending, asks ascending and queues oldest first. Include IDs, owners and remaining lots. No timestamps. EOF ends the run.
-- [ ] Independently implement a Python flat-list matcher using linear best-price selection and integer arithmetic. Use the standard library to feed the same lines to the CLI and compare normalized outcomes and complete queues after each command. No shared matching or parsing logic. Check both against the hand results below.
-- [ ] Pass the fixed cases in debug and release builds. Repeating a trace twice yields byte-identical CLI output. Include a short command guide, the demonstration input and observed results in the review.
+- [x] One Cargo package, one library and a synchronous stdin/stdout executable. One in-memory SIM book. No runtime dependencies beyond the standard library.
+- [x] Accept only `LIMIT <trader> <BUY|SELL> <lots> <price_ticks>`. Uppercase keywords, whitespace-separated fields, one nonblank line per command. No comments, clock, generated liquidity or background tasks.
+- [x] Apply price-time priority, crossing at the resting price, partial execution, remainder insertion, self-cross prevention, input checks and sequence exhaustion rules from the [rulebook](LEARNING.md).
+- [x] Print a sequenced outcome for each line. List trades in order with maker ID, taker ID, lots and ticks. Finish with Filled, Rested(lots), Expired(lots, reason) or Rejected(reason). Show both sides after every command, including rejects. Sort bids descending, asks ascending and queues oldest first. Include IDs, owners and remaining lots. No timestamps. EOF ends the run.
+- [x] Independently implement a Python flat-list matcher using linear best-price selection and integer arithmetic. Use the standard library to feed the same lines to the CLI and compare normalized outcomes and complete queues after each command. No shared matching or parsing logic. Check both against the hand results below.
+- [x] Pass the fixed cases in debug and release builds. Repeating a trace twice yields byte-identical CLI output. Include a short command guide, the demonstration input and observed results in the review.
 
 **Outside 1A** — market orders, cancellations, account balances, network access, durable storage, agents, performance tuning and charts. A crossing limit order already demonstrates real matching.
 
@@ -81,6 +81,30 @@ LIMIT 1 BUY 1 99
 ```
 
 After each command check positive live remainders, unique IDs, strictly increasing sequence within each level, no empty levels, no crossed quotes, no self-trades, valid execution prices and per-order quantity conservation. A13 uses a test-only initial state in each model. Never expose a sequence override in the CLI.
+
+### Verification record · 18 December 2026
+
+Run from the repository root. The CLI instructions and five hands-on experiments are in [LEARNING.md](LEARNING.md#phase-1a--from-command-to-queue).
+
+```sh
+source "$HOME/.cargo/env"
+cargo test --offline --locked
+cargo test --offline --locked --release
+python3 tests/verify.py
+```
+
+| Check | Observed |
+|---|---|
+| Rust debug and release | 13 passed in each profile, zero failures. A1–A12 run the executable against [hand-written transcripts](tests/cases.txt). A13 uses the library's private state. |
+| Python | Three unittest groups passed. A1–A12 cover 40 nonblank commands and 14 trades. Each Rust transcript matched the [flat-list model](tests/reference.py) and the hand results exactly. |
+| Repeatability | Each of 12 CLI cases and one additional rejection trace ran twice per profile, 52 CLI runs in total. Output was byte-identical within each pair and across profiles. |
+| Sequence exhaustion | Both models independently accepted the last valid ID and refused the crossing order that followed. No CLI override exists. |
+| Rejections | The extra trace exercised all four errors with both sides populated. Only sequence advanced. A subsequent buy filled the original oldest ask, with the bid and later ask intact. |
+| A5 | Three trades of 4, 1 and 2 lots at 2000 ticks. Final bid #4 has 1 lot at 2001. No asks remain. |
+
+**Order book checks.** The Python verifier audits the actual Rust output after each command, checking price order, queue order, unique IDs, positive live sizes, uncrossed quotes, owners, trade prices and per-order lots. A partially filled maker retains its ID. The audit looks at every snapshot, including those after rejects.
+
+**Financial checks deferred.** Quantity accounting here means original lots = filled + live + expired for each accepted order. There are no accounts, reserves, balance transfers or inventory records yet. Cash and inventory conservation tests belong to Phase 2.
 
 ## Next demonstrations, separately reviewable
 
