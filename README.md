@@ -2,6 +2,16 @@
 
 Local, single-writer exchange simulator. All instruments and money are synthetic. No real trading connections or external services. The Rust CLI and engine use only the standard library. The separate [gateway](gateway/API.md) package adds Axum, Tokio, Serde and serde_json.
 
+## Phase 8 · Market crisis laboratory
+
+[Launch locally](#launch), log in and press **6** or enter **LAB** in the command bar. No seeded demo is needed. To reproduce [the screenshot](terminal/shots/lab.png), choose Circuit breaker, set seed 1 and keep the other defaults. Start the pair. ALPHA halts after turn 521 in treatment and reopens on 572. Compare the orange treatment with the blue control. Switch assets in Market path and switch arms in the correlation panel. The top ticker and bottom connection status refer to the separate manual venue.
+
+Choose flash selling, maker withdrawal, panic, valuation cut, capital contagion or a breaker. Set population, phase lengths, intensity and maker skew. **Control** chooses an untreated comparator (flash without a halt for breakers) or a symmetric maker policy under the same shock. Up to 100 active agents per arm and 10,000 total turns per arm. A turn gives one agent a decision.
+
+Pause stops requesting new blocks after any current 100-turn block. Resume continues the same pair. Stop discards the isolated engines and leaves the observed prefix available. Export before Reset, account switching or reloading. JSON includes configuration, raw rows, agents, events and results. CSV encodes the same tree as path and JSON value per row. Reset clears results and unlocks configuration without restarting. Each login token has one slot. An interrupted tab leaves at most one inactive pair, replaced on next start. A communication error requires reset and rerun. Phase 7 Agents and manual trades continue independently.
+
+[Read the three studies and reproduce all 180 pairs](research/README.md) · [Raw data](research/runs.jsonl.gz) · [Paired results](research/paired.csv) · [Intervals](research/summary.csv) · [Model and equations](LEARNING.md#phase-8--stress-experiments)
+
 ## Phase 7 · Agent laboratory
 
 [Launch the workstation](#launch) and log in. Press **5** or select **Agents** before loading the fixed demo. Select 10, 50 or 100 active agents and a seed. **Prepare** starts paused, **Step** gives one trader a turn and **Resume** starts automatic pacing. Alternatively choose **Start** directly. Adjust Speed while running. Pause keeps orders live. Stop and the step limit withdraw the remaining agent orders. For a new experiment stop the launcher and run `npm start` again. Each launch starts with fresh funds.
@@ -25,8 +35,9 @@ For a reproducible baseline, use a clean session with identical parameters and n
 | Microstructure | [Open](terminal/shots/microstructure.png) | [Open](terminal/shots/microstructure-1280.png) |
 | System | [Open](terminal/shots/system.png) | [Open](terminal/shots/system-1280.png) |
 | Agents | [Open](terminal/shots/agents.png) | [Open](terminal/shots/agents-1280.png) |
+| LAB | [Open](terminal/shots/lab.png) | [Open](terminal/shots/lab-1280.png) |
 
-Press **1–5** for the workspaces in that order. Press **/** to focus the command bar. Enter a workspace name, a symbol or Price, Depth or Liquidity and press Enter. Escape returns focus to the workspace. Commands only navigate. No keyboard shortcut submits an order.
+Press **1–6** for the workspaces in that order. Press **/** to focus the command bar. Enter a workspace name, a symbol or Price, Depth or Liquidity and press Enter. Escape returns focus to the workspace. Commands only navigate. No keyboard shortcut submits an order.
 
 Drag the divider between the price chart and depth ladder to resize the left column. Double-click to restore its width. The chart buttons toggle VWAP, SMA10 and SMA20. Hover for [linked price and volume details](terminal/shots/crosshair.png). The [depth curve](terminal/shots/depth.png) cumulates displayed lots. The [liquidity heatmap](terminal/shots/liquidity.png) covers the latest 160 observations for the selected symbol.
 

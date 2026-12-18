@@ -1,0 +1,41 @@
+    Finished `release` profile [optimized] target(s) in 0.02s
+     Running unittests src/main.rs (gateway/target/release/build/gateway/277df88f91161280/out/gateway-277df88f91161280)
+
+running 1 test
+profile,10,100,4201,28981,147,7692
+profile,10,1000,39178,293314,1425,7283
+profile,10,5000,221847,1474713,7632,8749
+profile,10,9900,469725,2919152,15282,9780
+profile,10,10000,475367,2948612,15450,11339
+profile,50,100,3496,38719,116,6420
+profile,50,1000,45978,398285,1389,7944
+profile,50,5000,314610,2010585,7048,11821
+profile,50,9900,768448,3981219,14088,13852
+profile,50,10000,780312,4022157,14269,13044
+profile,100,100,4614,50359,109,6632
+profile,100,1000,57877,515915,1251,7654
+profile,100,5000,388496,2614071,6942,12368
+profile,100,9900,981378,5189611,14018,16695
+profile,100,10000,1000970,5242158,14265,15450
+test agents::crisis::checks::profile_pair ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 2.35s
+
+        2.40 real         2.36 user         0.03 sys
+            49168384  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                5038  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   1  signals received
+                  10  voluntary context switches
+                 380  involuntary context switches
+           444002527  instructions retired
+           138417728  cycles elapsed
+            23970536  peak memory footprint

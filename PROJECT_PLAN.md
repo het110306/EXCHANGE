@@ -230,3 +230,5 @@ A student can build a convincing, inspectable exchange simulator on a laptop. Pr
 **Phase 6 update.** The [local trading terminal](README.md#phase-6--trading-terminal) uses execution-count bars and observed depth. See [verification and limits](ROADMAP.md#phase-6--trading-terminal--19-december-2026).
 
 **Phase 7 update.** The [agent lab](README.md#phase-7--agent-laboratory) now supports bounded seeded experiments and manual trading. See the [paired maker study](benchmarks/README.md#phase-7--agent-laboratory). Phase 8 remains pending.
+
+**Phase 8 update.** The [crisis laboratory](README.md#phase-8--market-crisis-laboratory) runs independent pairs of simulated venues. [Research methods and raw data](research/README.md) cover withdrawal, breaker and inventory sensitivity studies. Implementation stops here for a separate release audit.

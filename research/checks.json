@@ -1,0 +1,7 @@
+[
+  {"name":"Flash","scenario":"Flash","seeds":2},
+  {"name":"Fundamental","scenario":"Fundamental","seeds":2},
+  {"name":"Panic","scenario":"Panic","seeds":2},
+  {"name":"Contagion","scenario":"Contagion","seeds":2},
+  {"name":"Dry","scenario":"Withdrawal","counts":[0,0,0,0,0,1],"seeds":1}
+]

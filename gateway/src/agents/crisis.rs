@@ -235,8 +235,10 @@ mod checks {
             let mut b=Arm::new(d.config().unwrap(),None).unwrap();
             let mut changed=false;
             let mut blocks=0;
+            let mut halt_cancels=0;
             for t in 1..=1300 {
                 let halted=t<a.reopen;
+                let before=a.w.session.engine.sequence();
                 let r=a.step(&d).unwrap();
                 let c=b.step(&d).unwrap();
                 if t<=500 {assert_eq!(r,c);}
@@ -249,6 +251,7 @@ mod checks {
                     }
                 }
                 if halted && r["asset"]==0 {
+                    halt_cancels+=a.w.session.engine.sequence()-before;
                     assert_eq!(r["orders"],0);
                     assert_eq!(r["fills"],json!([]));
                 }
@@ -257,7 +260,7 @@ mod checks {
             }
             assert!(changed);
             if scenario==Breaker {
-                assert!(blocks>0);
+                assert!(blocks>0 && halt_cancels>0);
                 assert!(a.events.contains(&(572,"ALPHA reopened".into())));
             } else {assert_eq!(blocks,0);}
             if scenario==Contagion {assert!(a.events.iter().any(|(_,s)|s.contains("cash call")));}
