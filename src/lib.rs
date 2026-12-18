@@ -304,3 +304,20 @@ mod tests {
         assert!(exchange.asks.is_empty());
     }
 }
+
+impl Exchange {
+    /// V1 canonical state. The live index is derived from the queues and validated separately.
+    pub fn canonical(&self) -> String {
+        use std::fmt::Write;
+        let mut out = format!("seq={};", self.last_sequence);
+        for (tag, levels) in [("B", &self.bids), ("S", &self.asks)] {
+            for (price, queue) in levels {
+                for order in queue {
+                    write!(out, "{tag},{},{},{},{};", price.0, order.id, order.trader,
+                           order.remaining).unwrap();
+                }
+            }
+        }
+        out
+    }
+}

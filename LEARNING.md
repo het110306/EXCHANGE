@@ -318,3 +318,35 @@ The demo starts and ends with 20,000 paise and two units across both traders. Tr
 [The Python financial model](tests/funded_reference.py) stores total assets, derives holds from the flat list and reconstructs FIFO basis backwards from the newest purchases still owned. Rust consumes oldest lots forward. [The transcript audit](tests/verify_funded.py) also reconstructs obligations from the printed Rust queues, tests nonnegative balances, checks unchanged snapshots after rejects, and reconciles equity to opening value plus realized and unrealized P&L when marked.
 
 **Checkpoint.** Buy one lot at 80 ticks and two at 100. Sell two at 95. How can the sale be profitable while the remaining position shows a loss? The two sold costs are 400 and 500 paise against 950 received, giving +50 realized. The remaining 500-paise lot is marked at 475, giving −25 unrealized.
+
+## Phase 3 · Recording, replay and interrupted writes
+
+```sh
+source "$HOME/.cargo/env"
+cargo build --release --offline --locked
+target/release/exchange --funded --record target/run.log < examples/funded.txt
+target/release/exchange --replay target/run.log
+printf 'PORTFOLIO\n' | target/release/exchange --resume target/run.log
+```
+
+Pick an unused path. Omit --funded for a matching-only journal. A new recording refuses to overwrite any existing path. Replay regenerates stdout and verifies every outcome and state. Compare the summary on stderr and require a successful exit. Output before a later verification failure covers only the verified prefix. Resume reconstructs state without republishing old reports, then accepts new input. The OS advisory lock excludes a second cooperating writer. Readers take shared locks.
+
+### V1 record schema
+
+A UTF-8 header is `EXCHANGE/1 MODE` followed by LF. Each nonblank input, including setup, inspections and rejections, produces one LF-terminated event batch. Fields are separated by one space.
+
+```text
+V1 record_number previous_checksum state_checksum hex_input hex_output record_checksum
+```
+
+Records start at 1. The initial previous checksum covers the full header including LF. The record checksum covers the bytes through hex_output. Hex encodes the UTF-8 request without its line ending and the complete ordered report including line endings. The state fingerprint covers the sequence and price-ordered queues, plus funded initialization, balances, opening allocations, realized P&L, FIFO lots and mark. The ID index is derived. No hash-map iteration or wall clock affects the fingerprint. Checksums are lowercase 16-digit FNV-1a 64-bit, intended for accidental damage only. A valid record chain cannot detect removal of a whole suffix without an external trusted head. Unsupported schemas fail closed. Changing command, event or canonical-state formats requires a new version or compatible reader.
+
+### Durability boundary
+
+One session writer stages the result privately, appends the complete event batch, calls file sync_all and only then writes stdout. Creation also syncs the parent directory. An I/O error stops the process. Recovery re-executes from the beginning in linear record order, verifying each result before advancing. Cost includes re-running matching and serializing state. Committed records are append-only. Strict replay rejects an unterminated tail. Only explicit resume discards that uncommitted suffix after verifying the prefix, syncs the truncation and continues. A damaged header or invalid complete record aborts without repair. Preserve a copy before recovery if investigating corruption.
+
+A process kill after a successful acknowledgement preserves the synced record under normal filesystem guarantees. A crash before acknowledgement may still leave a complete record. Inspect replay before retrying, because the CLI has no request deduplication. A file sync is subject to filesystem and device guarantees. No replication, power-loss fault test, checkpoint or malicious-tamper protection is implied.
+
+### Measuring the transaction cost
+
+[Benchmark methods and measured results](benchmarks/README.md) distinguish orders per elapsed second from individual call latencies. P99 uses the sorted observation at rank ceil(0.99 × count). Clone plus drop measures the price of keeping a rollback copy in isolation. The single-order clock control matters for very fast calls. Do not infer queueing behavior from a serial driver.

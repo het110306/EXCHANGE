@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phase 2 verified.** Use `--funded` for simulated accounts, risk checks, settlement and FIFO P&L. [Run the demo](LEARNING.md#run-the-funded-demo). Target V1 date is 23 December 2026. All values are simulated.
+**Phase 3 verified.** Use `--funded` for simulated accounts, risk checks, settlement and FIFO P&L. [Run the demo](LEARNING.md#run-the-funded-demo). Target V1 date is 23 December 2026. All values are simulated.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -117,8 +117,8 @@ Each milestone requires its own tests and a matching extension of the Python ora
 | [x] | 1D · Generated comparisons | Run 100 fixed seeds × 1,000 commands. Save the first divergence with its shortest failing input prefix. Compare complete outcomes, queues and invariants after every command. |
 | [x] | 2A · Holds | With ₹100 and no holdings, a buy for 2 at 1000 ticks reserves ₹100. Another buy for 1 at 1 tick and a sell for 1 both fail for insufficient available assets. Cancel the first bid and restore ₹100. |
 | [x] | 2B · Settlement | A funded seller offers 1 at 1900 ticks. Buyer with ₹200 bids for 2 at 2000. Buyer ends with 1 unit, ₹100 held and ₹5 available after spending ₹95. Cancel to free all ₹105. Reconcile both parties and test budget releases. |
-| [ ] | 3A · Replay | Capture initial state and command history. Replay 100 seeds × 1,000 commands, comparing exact ordered results and canonical state with Python. Verify duplicate request handling once explicit request IDs are introduced. |
-| [ ] | 3B · Baseline | Report reproducible local throughput and latency distributions separately for the core and CLI. Document compiler settings, workloads, command counts, repetitions and variability. |
+| [x] | 3A · Replay | Capture initial state and command history. Replay 100 seeds × 1,000 commands, comparing exact ordered results and canonical state with Python. Verify duplicate request handling once explicit request IDs are introduced. |
+| [x] | 3B · Baseline | Report reproducible local throughput and latency distributions separately for the core and CLI. Document compiler settings, workloads, command counts, repetitions and variability. |
 
 After these gates, plan multi-instrument support, recovery, the network gateway and web terminal in that order. See the [long-term phases](PROJECT_PLAN.md#5-learning-roadmap-and-release-gates). The simulator remains local and uses simulated money throughout.
 
@@ -200,4 +200,14 @@ Among rejects, 9,657 were InsufficientFunds and 8,833 were InsufficientInventory
 
 Funded input SHA-256 including setup and inspections, Python 3.9.6, was `56fbd98be99bb996c86b90b9d709db3555378cebd85d87b7bc146947845f8fe9`. Use `python3 tests/generated_funded.py --seed 1004` for one scenario or add `--emit` to print its CLI input. On a per-command divergence the verifier writes the prefix to `target/funded-failure-<seed>.txt`.
 
-**Remaining boundary.** Single SIM instrument, simulated endowments, zero fees, immediate settlement and in-memory rollback. No persistent sessions, authentication, network or frontend. Phase 3 has not started.
+**Remaining boundary.** Single SIM instrument, simulated endowments, zero fees, immediate settlement and in-memory rollback. No persistent sessions, authentication, network or frontend. Phase 3 adds recording as a separate option.
+
+## Phase 3 · Local journals and performance · 19 December 2026
+
+- [x] Record setup, trading requests, rejections and observations in versioned, checksum-chained batches. Sync before responding. See [durability and recovery](LEARNING.md#durability-boundary).
+- [x] Four [recovery tests](tests/replay.py) passed, including process termination, lock contention, six different tail cuts, replay divergence and refusal to modify complete corrupt records.
+- [x] Verified 100 Python-encoded matching journals with 1,000 commands each. Every ordered output and per-command state digest matched Rust replay. The funded demo also matched after restart. No explicit client retry IDs yet.
+- [x] Original 34 Rust tests passed per profile, 11 Python fixed groups passed and both previous 100,000-request campaigns reproduced their digests.
+- [x] [Measured workstation baseline](benchmarks/README.md) with the full-copy design unchanged. Release benchmark data covers core orders, isolated clone plus destruction, and serial CLI round trips with and without durable recording.
+
+Build the release binary, then run `python3 tests/replay.py` and `python3 tests/replay.py --campaign`.

@@ -200,3 +200,10 @@ mod tests {
         assert_eq!(retry.trades.len(), 2);
     }
 }
+
+impl FundedSession {
+    pub fn canonical(&self) -> String {
+        format!("started={};mark={};{}{}", self.started, self.mark.unwrap_or(0),
+                self.book.canonical(), self.ledger.canonical())
+    }
+}

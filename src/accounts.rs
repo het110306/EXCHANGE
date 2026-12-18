@@ -216,3 +216,18 @@ impl Ledger {
         Ok(())
     }
 }
+
+impl Ledger {
+    pub(crate) fn canonical(&self) -> String {
+        use std::fmt::Write;
+        let mut out = format!("initial={},{};", self.endowments.cash, self.endowments.units);
+        for (id, a) in &self.accounts {
+            write!(out, "A,{id},{},{},{},{},{},{};", a.cash.available, a.cash.held,
+                   a.units.available, a.units.held, a.realized, a.opening_value).unwrap();
+            for lot in &a.costs {
+                write!(out, "L,{},{};", lot.units, lot.unit_paise).unwrap();
+            }
+        }
+        out
+    }
+}

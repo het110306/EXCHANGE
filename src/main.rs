@@ -1,3 +1,6 @@
+mod journal;
+use journal::Journal;
+use exchange::funded::FundedSession;
 mod funded_cli;
 
 use std::io::{self, BufRead, Write};
@@ -99,28 +102,93 @@ fn print_report(out: &mut impl Write, report: Report, book: &Exchange) -> io::Re
     print_levels(out, "ASKS", book.asks(), Side::Sell)
 }
 
+enum Session {
+    Matching(Exchange),
+    Funded(FundedSession),
+}
+
+impl Session {
+    fn new(mode: &str) -> io::Result<Self> {
+        match mode {
+            "matching" => Ok(Self::Matching(Exchange::default())),
+            "funded" => Ok(Self::Funded(FundedSession::default())),
+            _ => Err(io::Error::other("unknown session mode")),
+        }
+    }
+
+    fn mode(&self) -> &'static str {
+        match self {
+            Self::Matching(_) => "matching",
+            Self::Funded(_) => "funded",
+        }
+    }
+
+    fn canonical(&self) -> String {
+        match self {
+            Self::Matching(book) => book.canonical(),
+            Self::Funded(session) => session.canonical(),
+        }
+    }
+
+    fn handle(&mut self, line: &str, out: &mut impl Write) -> io::Result<()> {
+        match self {
+            Self::Matching(book) => {
+                let report = book.process(parse(line))
+                    .map_err(|_| io::Error::other("SequenceExhausted"))?;
+                print_report(out, report, book)
+            }
+            Self::Funded(session) => funded_cli::handle(session, line, out),
+        }
+    }
+}
+
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let mut funded = match args.as_slice() {
-        [] => None,
-        [flag] if flag == "--funded" => Some(exchange::funded::FundedSession::default()),
-        _ => return Err(io::Error::other("usage: exchange [--funded]")),
-    };
-    let mut book = Exchange::default();
     let mut out = io::BufWriter::new(io::stdout().lock());
+    let (mut session, mut log) = match args.as_slice() {
+        [flag, path] if flag == "--replay" || flag == "--resume" => {
+            let resume = flag == "--resume";
+            let (session, journal) = Journal::open(path.as_ref(), resume, &mut out)?;
+            if !resume {
+                out.flush()?;
+                journal.summary(&session);
+                return Ok(());
+            }
+            (session, Some(journal))
+        }
+        _ => {
+            let (mode, rest) = match args.as_slice() {
+                [flag, rest @ ..] if flag == "--funded" => ("funded", rest),
+                rest => ("matching", rest),
+            };
+            let session = Session::new(mode)?;
+            let log = match rest {
+                [] => None,
+                [flag, path] if flag == "--record" => Some(Journal::create(path.as_ref(), &session)?),
+                _ => return Err(io::Error::other(
+                    "usage: exchange [--funded] [--record FILE] | --replay FILE | --resume FILE")),
+            };
+            (session, log)
+        }
+    };
     for line in io::stdin().lock().lines() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
         }
-        if let Some(session) = &mut funded {
-            funded_cli::handle(session, &line, &mut out)?;
+        if let Some(journal) = &mut log {
+            let mut events = Vec::new();
+            session.handle(&line, &mut events)?;
+            // An append error terminates this writer before exposing tentative events.
+            journal.append(&line, &events, &session)?;
+            out.write_all(&events)?;
         } else {
-            let report = book.process(parse(&line))
-                .map_err(|_| io::Error::other("SequenceExhausted"))?;
-            print_report(&mut out, report, &book)?;
+            session.handle(&line, &mut out)?;
         }
         out.flush()?;
+    }
+    if let Some(journal) = log {
+        journal.summary(&session);
     }
     Ok(())
 }
