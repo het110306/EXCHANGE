@@ -1,0 +1,99 @@
+# Project Exchange · progress and acceptance criteria
+
+**Phase 0 materials ready for review. Awaiting approval for 1A.** No engine, project scaffold, executable tests or dependency installs yet. A checked planning item means a specification exists. Implementation gates below are untested.
+
+Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
+
+## Phase 0 · specification
+
+- [x] Identify local prerequisites and any gaps.
+- [x] Specify the instrument, priority, lifecycle, sequencing, risk boundaries and overflow policy.
+- [x] Work through more than 12 input scenarios with expected results across 1A–2A.
+- [x] Define the Rust and Python verification boundary.
+- [ ] Obtain approval before starting 1A.
+
+### Environment inspected on 18 December 2026
+
+| Check | Observation |
+|---|---|
+| Host | Apple Silicon arm64, macOS 27.2.1 |
+| Rust | Stable rustc 1.100.1, Cargo 1.100.1 and native aarch64-apple-darwin standard library installed through rustup |
+| Native tools | Command Line Tools present, Apple Clang 21.0.0 and macOS SDK located |
+| Python | System Python 3.9.6. Standard library imports for testing, random input generation and subprocesses succeeded. Keep the model compatible with this interpreter. |
+| Git | 2.54.0, branch main, no commits at inspection |
+| Optional tools | rustfmt and Clippy components absent. Neither is a prerequisite for 1A. Ask before adding either. |
+
+Rust was absent from the initial shell PATH. Loading the existing environment with `source "$HOME/.cargo/env"` made `rustc --version` and `cargo --version` work in that shell. No persistent edits made. Version and path checks only. Compilation and linking will be verified at 1A. No external crates, Python packages, Node, database or services needed for the first milestones.
+
+## 1A · first working demonstration, proposed
+
+**Goal** — enter four limit orders, watch trades and queue changes immediately, and independently check every step. Budget one small review for the Rust library and fixtures, then one for the thin terminal adapter and Python comparison. Stop after this demo for review.
+
+- [ ] One Cargo package, one library and a synchronous stdin/stdout executable. One in-memory SIM book. No runtime dependencies beyond the standard library.
+- [ ] Accept only `LIMIT <trader> <BUY|SELL> <lots> <price_ticks>`. Uppercase keywords, whitespace-separated fields, one nonblank line per command. No comments, clock, generated liquidity or background tasks.
+- [ ] Apply price-time priority, crossing at the resting price, partial execution, remainder insertion, self-cross prevention, input checks and sequence exhaustion rules from the [rulebook](LEARNING.md).
+- [ ] Print a sequenced outcome for each line. List trades in order with maker ID, taker ID, lots and ticks. Finish with Filled, Rested(lots), Expired(lots, reason) or Rejected(reason). Show both sides after every command, including rejects. Sort bids descending, asks ascending and queues oldest first. Include IDs, owners and remaining lots. No timestamps. EOF ends the run.
+- [ ] Independently implement a Python flat-list matcher using linear best-price selection and integer arithmetic. Use the standard library to feed the same lines to the CLI and compare normalized outcomes and complete queues after each command. No shared matching or parsing logic. Check both against the hand results below.
+- [ ] Pass the fixed cases in debug and release builds. Repeating a trace twice yields byte-identical CLI output. Include a short command guide, the demonstration input and observed results in the review.
+
+**Outside 1A** — market orders, cancellations, account balances, network access, durable storage, agents, performance tuning and charts. A crossing limit order already demonstrates real matching.
+
+### Demonstration input
+
+```text
+LIMIT 11 SELL 4 2000
+LIMIT 22 SELL 3 2000
+LIMIT 33 BUY 5 2002
+LIMIT 44 BUY 3 2001
+```
+
+Expected output semantics are the four rows in [the worked example](LEARNING.md#3-work-through-an-example-in-integer-ticks). In particular, #3 takes 4 from #1 then 1 from #2. After #4 only a bid for 1 at 2001 survives. No cash balance is printed.
+
+### Fixed acceptance cases
+
+Each row starts empty with command 1 unless explicitly seeded. In this table only, S11(4@2000) abbreviates trader 11 selling 4 lots at 2000 ticks. B is buy. Arrows separate commands. #n is an order ID. Any unmentioned side ends empty. Every noncrossing limit rests in full and every fully executed incoming order ends Filled.
+
+| ID | Commands | Required result |
+|---|---|---|
+| A1 | B1(2@99) → S2(3@101) | No trades. Bid #1 × 2 at 99 and ask #2 × 3 at 101. |
+| A2 | S1(3@100) → B2(3@100) | One trade #1 → #2 for 3 at 100. Empty book. |
+| A3 | S1(2@101) → S2(1@100) → B3(2@105) | #2 supplies 1 at 100 before #1 supplies 1 at 101. #1 retains 1 at 101. |
+| A4 | B1(2@99) → B2(1@100) → S3(2@95) | #2 buys 1 at 100 then #1 buys 1 at 99. #1 retains 1 at 99. |
+| A5 | Four-line demo above | All three trades and four snapshots match the worked example. |
+| A6 | S1(4@100) → S2(3@100) → B3(2@100) → B4(3@100) | #3 takes 2 from #1. #4 takes 2 from #1 before 1 from #2. #2 retains 2. |
+| A7 | S1(1@100) → S2(2@102) → B3(3@101) | Only #1 trades at 100. Bid #3 × 2 at 101 and ask #2 × 2 at 102. |
+| A8 | S1(2@100) → S2(3@100) → S3(1@100) → B2(6@100) | #1 sells 2. Expire 4 with SelfTrade. #2 × 3 remains ahead of #3 × 1 at 100. |
+| A9 | B1(2@100) → S1(1@100) → S1(1@101) | #2 expires 1 with SelfTrade. #1 remains for 2 and #3 rests for 1. |
+| A10 | B1(0@99) → B1(1@99) → S2(1@0) | Reject #1 and #3 with ZeroValue. Only bid #2 × 1 at 99 remains. |
+| A11 | B1(4294967295@4294967295) → B1(4294967295@4294967295) → S2(1@4294967295) | Before sell, level total 8,589,934,590. #1 buys 1 at 4294967295. Queue now #1 × 4294967294 then #2 × 4294967295. |
+| A12 | Blank line, then raw lines listed below | Blank consumes no ID. Five rejects consume 1–5 and leave the book empty. Valid bid receives #6. |
+| A13 | Library test only, seed next sequence to 2⁶⁴ − 1, then B1(1@99) → S2(1@99) | First rests with maximum ID. Stop with SequenceExhausted before applying second. No trade or wrap. |
+
+A12 input after the blank line, with expected reasons in order of appearance — Syntax, InvalidInteger, OutOfRange, OutOfRange, ZeroValue, then Rested(1).
+
+```text
+LIMIT 1 HOLD 1 99
+LIMIT 1 BUY -1 99
+LIMIT 1 BUY 4294967296 99
+LIMIT 18446744073709551616 BUY 1 99
+LIMIT 0 BUY 1 99
+LIMIT 1 BUY 1 99
+```
+
+After each command check positive live remainders, unique IDs, strictly increasing sequence within each level, no empty levels, no crossed quotes, no self-trades, valid execution prices and per-order quantity conservation. A13 uses a test-only initial state in each model. Never expose a sequence override in the CLI.
+
+## Next demonstrations, separately reviewable
+
+Each milestone requires its own tests and a matching extension of the Python oracle where trading behavior changes. Keep prior traces passing.
+
+| Status | Milestone | Demonstration and acceptance gate |
+|---|---|---|
+| [ ] | 1B · Cancel | Three sells of 2 at 100 from traders 1, 2, 3. Trader 9 cancelling #2 gives NotOwner. Trader 2 cancels #2 for 2. Repeat gives UnknownOrder. A fourth trader buying 3 takes 2 from #1 then 1 from #3. Cancelling filled #1 fails. Trader 3 cancels the last unit and the level disappears. |
+| [ ] | 1C · Market | Empty market sell of 3 expires 3 with NoLiquidity. Against bids 2 at 101 and 1 at 100, sell 5 trades 2 then 1 and expires 2. Reproduce both budget examples in LEARNING.md and reject a zero budget. Verify market self-cross expiry. |
+| [ ] | 1D · Generated comparisons | Run 10 fixed seeds × 100 commands. Save the first divergence with its shortest failing input prefix. Compare complete outcomes, queues and invariants after every command. |
+| [ ] | 2A · Holds | With ₹100 and no holdings, a buy for 2 at 1000 ticks reserves ₹100. Another buy for 1 at 1 tick and a sell for 1 both fail for insufficient available assets. Cancel the first bid and restore ₹100. |
+| [ ] | 2B · Settlement | A funded seller offers 1 at 1900 ticks. Buyer with ₹200 bids for 2 at 2000. Buyer ends with 1 unit, ₹100 held and ₹5 available after spending ₹95. Cancel to free all ₹105. Reconcile both parties and test budget releases. |
+| [ ] | 3A · Replay | Capture initial state and command history. Replay 100 seeds × 1,000 commands, comparing exact ordered results and canonical state with Python. Verify duplicate request handling once explicit request IDs are introduced. |
+| [ ] | 3B · Baseline | Report reproducible local throughput and latency distributions separately for the core and CLI. Document compiler settings, workloads, command counts, repetitions and variability. |
+
+After these gates, plan multi-instrument support, recovery, the network gateway and web terminal in that order. See the [long-term phases](PROJECT_PLAN.md#5-learning-roadmap-and-release-gates). The simulator remains local and uses simulated money throughout.
