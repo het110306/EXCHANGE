@@ -69,16 +69,17 @@ function Desk({keys,i,change,exit,session,describe}:{session:string,describe:(v:
   const input=price
   let total=0n
   try{total=paise(input)*(market?1n:BigInt(qty))}catch{}
-  function reset(){setPrice('');notify('')}
+  function reset(){setPrice('');if(!retry&&!busy)notify('')}
   async function send(intent:Intent){
     if(guard.current||status!=='Synced')return
     guard.current=true;lock(true);notify('Submitting…')
     try{
       const r:Receipt=await api(token,intent.order_id?'cancellations':'orders',intent)
-      if(!r.status&&!r.error)throw Error()
+      // A failed retry at admission says nothing about the original submission.
+      if(!r.status&&(!r.error||retry))throw Error()
       remember(undefined)
       notify(r.error?'Rejected · '+r.error.code:'#'+r.sequence+' · '+r.symbol+' '+r.status.replaceAll('_',' ')+' · '+sum(r.trades)+' filled · '+r.unfilled_lots+' unfilled')
-    }catch{remember(intent);notify('Unconfirmed · verify same session before retry')}
+    }catch{remember(intent);notify(intent.symbol+' unconfirmed · verify same session before retry')}
     finally{setTimeout(()=>{guard.current=false;lock(false)},550)}
   }
   function submit(){
@@ -131,7 +132,7 @@ function Desk({keys,i,change,exit,session,describe}:{session:string,describe:(v:
       return <div key={key.toString()}><label>{key.toString()}　{money(share)}%</label><div><u style={{width:Number(share)/100+'%'}}/></div></div>
     })}</div>:<center>Weights unavailable</center>}</section>
     <div className="history">{orders}<Tape tick={tick} t={t} px={px} name={k+' · market history'}/></div>
-    <p>— No execution mark available. History includes both simulated traders.</p>
+    <p>— No execution mark available. History includes all participants.</p>
   </main>:<>
   <div className="metrics"><h2>{k} <small>/ INR</small></h2>{field('Last ₹',px(mark))}{field('Spread ₹',px(st.spread_ticks))}{field('Mid ₹',m.mid)}{field('VWAP ₹',m.vwap)}{field('Volume',String(m.volume))}{field('Imbalance',m.imbalance)}</div>
   {view===2?<Micro s={s} b={b}/>:<main className="grid" style={{'--split':width+'%'} as React.CSSProperties}>
@@ -158,7 +159,7 @@ function Desk({keys,i,change,exit,session,describe}:{session:string,describe:(v:
     <button disabled={disabled} className={'primary '+side} onClick={submit}>{side} {k}</button></section>
     {orders}<Tape tick={tick} t={t} px={px} name={k+" · Time & sales"}/>
   </main>}</>}
-  {notice&&<aside role="status">{notice}{retry?<button disabled={busy} onClick={()=>send(retry)}>Retry same ID</button>:<button onClick={()=>notify('')}>×</button>}</aside>}
+  {notice&&<aside role="status">{notice}{retry?<button disabled={busy||status!=='Synced'||!h} onClick={()=>send(retry)}>Retry same ID</button>:<button onClick={()=>notify('')}>×</button>}</aside>}
   <footer><span className={status==='Synced'?'online':'offline'}>●　WS {status}</span>Seq #{s.sequence}<span>{h?.mode??'Health unavailable'}</span>
   <span>Avg {rate(h)} cmd/s</span>
   <span>Mean service {service(h)} µs</span>Queue {h?h.queue_depth+'/'+h.queue_capacity:'—'}</footer></>

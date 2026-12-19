@@ -4,3 +4,18 @@ __pycache__/
 
 /terminal/node_modules/
 /terminal/dist/
+
+# Private sessions and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+!tests/phase3-v1.log
+*.journal
+.DS_Store
+*.tsbuildinfo
+/terminal/test-results/
+/terminal/playwright-report/
+/research/local-*.gz

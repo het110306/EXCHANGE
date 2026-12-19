@@ -32,11 +32,15 @@ export function useFeed(token:string){
     let stopped=false, retry=250, timer:number, socket:WebSocket, frame=0
     function connect(){
       const ws=socket=new WebSocket('ws://'+location.host+'/v1/ws')
-      let current:State|undefined, chain=Promise.resolve(), denied=false
+      let current:State|undefined, chain=Promise.resolve(), denied=false, pending=0
       const fail=()=>{report('Stale · reconnecting');ws.close()}
       const timeout=setTimeout(()=>{if(!current)ws.close()},15000)
       ws.onopen=()=>ws.send(JSON.stringify({token}))
       ws.onmessage=e=>{
+        // Limit deltas retained while hydrating a slow snapshot.
+        if(stopped||ws!==socket||ws.readyState!==1)return
+        if(pending>=512){fail();return}
+        pending++
         chain=chain.then(async()=>{
           if(stopped||ws!==socket||ws.readyState!==1)return
           const f:Feed=JSON.parse(e.data)
@@ -56,20 +60,26 @@ export function useFeed(token:string){
             frame=0
             if(ws===socket&&ws.readyState===1){set(current); report('Synced')}
           })
-        }).catch(()=>{if(!stopped&&socket===ws)fail()})
+        }).catch(()=>{if(!stopped&&socket===ws)fail()}).finally(()=>{pending--})
       }
       ws.onclose=()=>{
         clearTimeout(timeout)
-        if(stopped)return
+        if(stopped||ws!==socket)return
+        // Background tabs may still hold the previous socket's queued paint.
+        cancelAnimationFrame(frame)
+        frame=0
         report(denied?'Unauthorized':'Stale · reconnecting')
         if(!denied)timer=window.setTimeout(connect,retry=Math.min(5000,retry*2))
       }
     }
+    let polling=false
     async function poll(){
+      if(polling)return
+      polling=true
       try{
         const h=await api(token,'health')
         if(!stopped)monitor(h.status==='ok'?h:undefined)
-      }catch{if(!stopped)monitor(undefined)}
+      }catch{if(!stopped)monitor(undefined)}finally{polling=false}
     }
     connect();poll()
     const interval=setInterval(poll,2000)

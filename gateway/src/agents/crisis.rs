@@ -192,12 +192,15 @@ pub struct Request {
 pub fn run(slot:&mut Option<Pair>,req:Request)->Result<Value,&'static str>{
     if req.id.is_empty() || req.id.len()>64 {return Err("InvalidId");}
     if req.reset {
+        if req.design.is_some() {return Err("InvalidReset");}
         if slot.as_ref().is_some_and(|p|p.id!=req.id) {return Err("DifferentRun");}
         *slot=None;
         return Ok(json!({"reset":true}));
     }
     if let Some(d)=req.design {
         if req.offset!=0 {return Err("InvalidOffset");}
+        // A late duplicate of block zero must not rewind an active pair.
+        if slot.as_ref().is_some_and(|p|p.id==req.id) {return Err("StaleRun");}
         let cfg=d.config().ok_or("InvalidDesign")?;
         let control=if d.control_skew.is_some(){Some(d.scenario)}
             else if d.scenario==Scenario::Breaker {Some(Scenario::Flash)} else {None};
@@ -309,7 +312,9 @@ mod checks {
         let req=|offset,reset|Request{id:"one".into(),offset,reset,
             design:(offset==0 && !reset).then(||design(Panic))};
         let first=run(&mut slot,req(0,false)).unwrap();
+        assert_eq!(run(&mut slot,req(0,false)).unwrap_err(),"StaleRun");
         run(&mut slot,req(99,false)).unwrap_err();
+        assert_eq!(slot.as_ref().unwrap().arms[0].lab().turn,100);
         run(&mut slot,req(100,true)).unwrap();
         assert!(slot.is_none());
         assert_eq!(first,run(&mut slot,req(0,false)).unwrap());

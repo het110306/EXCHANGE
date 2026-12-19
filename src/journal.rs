@@ -73,6 +73,10 @@ impl Journal {
     }
 
     pub fn append(&mut self, input: &str, events: &[u8], session: &impl Recorded) -> io::Result<()> {
+        // Match the replay grammar even for library callers outside the CLI.
+        if input.contains('\n') || input.trim().is_empty() {
+            return Err(invalid("invalid recorded request"));
+        }
         let (row, hash) = self.row(input, events, session);
         self.file.write_all(row.as_bytes())?;
         self.file.sync_all()?;

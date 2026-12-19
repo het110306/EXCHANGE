@@ -100,6 +100,22 @@ try{
  await wait('Seq #1493')
  await page.evaluate(()=>window.ws.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'update',sequence:'1495'})})))
  await wait('Stale');await wait('WS Synced');await wait('Seq #1493')
+ // Drop an acknowledgement after commit, change instruments and retry through backpressure.
+ let attempts=0
+ await page.route('**/v1/orders',async route=>{
+   attempts++
+   if(attempts===1){await route.fetch();await route.abort()}
+   else if(attempts===2)await route.fulfill({status:429,json:{error:{code:'QueueFull'}}})
+   else await route.continue()
+ })
+ await click('Limit');await qty.fill('1');await price.fill('1')
+ await click('Buy ALPHA');await wait('unconfirmed')
+ await page.locator('.strip button').nth(1).click()
+ await click('Retry same ID')
+ await page.waitForFunction(()=>document.querySelector('[role=status]')?.innerText.includes('unconfirmed'))
+ await click('Retry same ID');await wait('ALPHA rested')
+ assert.equal((await api('snapshot')).sequence,'1494')
+ assert.equal(attempts,3)
  assert.deepEqual(errors,[])
  console.log('Browser checks passed')
 }finally{await browser?.close();close()}
