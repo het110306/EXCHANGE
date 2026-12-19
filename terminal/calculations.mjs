@@ -26,3 +26,19 @@ assert.deepEqual(bars[9].fast,{numerator:110n,denominator:10n})
 assert.deepEqual(bars[19].slow,{numerator:420n,denominator:20n})
 assert.deepEqual(bars[1].vwap,{numerator:30n,denominator:10n})
 console.log('4 overlay checks passed')
+import {defaults,empty,analyze} from './research.ts'
+// A sweep breaches the baseline during the shock. Only a later print confirms recovery.
+const window={...defaults,baseline:1,shock:1,recovery:2}
+const row=(p,bid,fills)=>({asset:0,books:[[p,bid,0,null],[null,0,0,null],[null,0,0,null]],
+  equity:null,orders:fills.length?1:0,rejects:0,blocked:0,fills})
+const rows=[row(100,10,[[100,1,100,true]]),row(90,0,[[100,2,100,false],[90,1,100,false]]),row(90,0,[])]
+const metricsFor=()=>analyze({...empty(),rows},window).markets[0].metrics
+assert.equal(metricsFor().drawdown,10)
+assert.equal(metricsFor().depletion,100)
+assert.equal(metricsFor().slippage,10/3)
+assert.equal(metricsFor().spreadExpansion,null)
+assert.equal(metricsFor().recoveryStatus,'censored')
+assert.equal(metricsFor().recovery,null)
+rows.push(row(100,0,[[100,1,100,true]]))
+assert.equal(metricsFor().recovery,2)
+console.log('7 stress metric assertions passed')

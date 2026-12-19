@@ -4,6 +4,9 @@ from collections import defaultdict, Counter
 from pathlib import Path
 import sys
 
+if not __debug__:
+    raise RuntimeError("Run verification without -O so checks cannot be disabled")
+
 root = Path(__file__).parent
 families = ['Maker','Momentum','Reversion','Noise','Fundamental','Taker']
 
@@ -35,6 +38,12 @@ def verify(a, r, d):
     rows = a['rows']
     n = sum(d['counts'])
     check(len(a['agents']),n)
+    check([p['id'] for p in a['agents']],list(range(3,3+n)))
+    check([p['family'] for p in a['agents']],[i for i,count in enumerate(d['counts']) for _ in range(count)])
+    assert all(len(p['inventory'])==3 for p in a['agents'])
+    check(len(r['markets']),3)
+    check(len(r['groups']),6)
+    assert len(r['corr'])==3 and all(len(row)==3 for row in r['corr'])
     for pos in zip(*(p['inventory'] for p in a['agents'])):
         check(sum(pos),40*n)
     marks = [None]*3
@@ -106,10 +115,15 @@ def verify(a, r, d):
 def audit(path):
     samples = defaultdict(list)
     data = []
+    seen = set()
     with gzip.open(path,'rt') as stream:
         for line in stream:
             trial = json.loads(line)
             name,d = trial['name'],trial['design']
+            key = (name,d['seed'])
+            assert key not in seen, key
+            seen.add(key)
+            assert len(trial['arms'])==len(trial['results'])==2, key
             if d['control_skew'] is None:
                 b = d['baseline']
                 assert trial['arms'][0]['rows'][:b]==trial['arms'][1]['rows'][:b]
@@ -122,11 +136,15 @@ def audit(path):
                 data.append(dict(study=name,seed=d['seed'],arm=label,**m,restricted=wait,portfolioDD=r['portfolioDD'],
                                  exposure=r['groups'][0]['exposure'],makerPaise=r['groups'][0]['pnl']))
             samples[name].append(data[-2:])
+    assert seen, 'Empty campaign'
     print('Verified',len(data),'arms')
     return samples,data
 
 
 def report(samples,data):
+    assert list(samples)==['A','B','C30k3','C30k8','C90k3','C90k8']
+    for pairs in samples.values():
+        assert [a['seed'] for a,b in pairs]==list(range(1,31))
     with open(root/'paired.csv','w') as f:
         writer = csv.DictWriter(f,fieldnames=data[0],lineterminator='\n')
         writer.writeheader()
