@@ -127,9 +127,9 @@ The matching timer is near clock resolution. These serial workloads measure diff
 
 ## Verification
 
-The audit covers 39 core Rust tests and 12 regular gateway tests in each profile, three opt-in experiments, 19 fixed Python tests and four campaigns of 100,000 requests each. The separate research check reconciles 360 arms and 54 statistical summaries. [Release evidence and outstanding checks](RELEASE.md) distinguish current results from earlier milestones.
+The release checks cover 39 core Rust tests and 12 regular gateway tests in each profile, three opt-in experiments, 19 fixed Python tests and four campaigns of 100,000 requests each. Live checks include 14 gateway cases and four browser workflows. The separate research check reconciles 360 arms and 54 statistical summaries. [Release evidence and outstanding checks](RELEASE.md) distinguish current results from earlier milestones.
 
-Run the [backend suites](RUNBOOK.md#verify) and then `npm test` inside terminal. The browser tests launch isolated local servers and regenerate tracked screenshots. Use a disposable checkout to preserve the originals.
+Run the [backend and browser suites](RUNBOOK.md#verify). The browser tests launch isolated local servers and regenerate tracked screenshots. Use a disposable checkout to preserve the originals.
 
 ## Repository map
 
@@ -150,4 +150,6 @@ Run the [backend suites](RUNBOOK.md#verify) and then `npm test` inside terminal.
 - LAB caps each arm at 100 agents and 10,000 turns. Browser results are temporary. Export before resetting, switching accounts or reloading. The main AGENTS run requires a launcher restart to start fresh.
 - Timing is logical. Bars group executions, quiet markets can retain stale prices and the simplified halt has no reopening auction.
 
-No project license has been applied. [Release checklist](RELEASE.md) · [Changelog](CHANGELOG.md) · [Interview guide](INTERVIEW_GUIDE.md) · [Learning journal](LEARNING.md) · [Roadmap](ROADMAP.md)
+Original EXCHANGE code is available under the [MIT License](LICENSE). Dependencies retain their [upstream licenses](DEPENDENCIES.md).
+
+[Proposed v1.0.0 notes](RELEASE_NOTES.md) · [Release checklist](RELEASE.md) · [Changelog](CHANGELOG.md) · [Interview guide](INTERVIEW_GUIDE.md) · [Learning journal](LEARNING.md) · [Roadmap](ROADMAP.md)

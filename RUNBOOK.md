@@ -152,6 +152,8 @@ cargo test --locked --offline --release --manifest-path gateway/Cargo.toml
 cargo build --locked --offline --release --manifest-path gateway/Cargo.toml
 python3 gateway/verify.py
 python3 gateway/verify_agents.py
+python3 gateway/verify_release.py
+(cd terminal && npm run build && npm test && node backlog-check.mjs)
 cargo test --locked --offline
 cargo test --locked --offline --release
 python3 tests/verify.py
@@ -163,6 +165,8 @@ python3 tests/generated_funded.py
 python3 tests/replay.py --campaign
 python3 tests/verify_multi.py --campaign
 ```
+
+The release checks use isolated loopback servers. The burst and slow-reader probes depend on OS limits, socket buffers and timing. Use a host allowing more than 200 simultaneous open files. Chrome regenerates screenshots, so use a disposable checkout.
 
 The last four commands each check 100,000 requests. Run a particular multi-instrument seed with `python3 tests/verify_multi.py --seed 2000`. Add `--emit` to print its CLI stream.
 

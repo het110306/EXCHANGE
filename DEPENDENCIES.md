@@ -1,10 +1,16 @@
 # Third-party inventory
 
-This is a source repository inventory for the audited lockfiles. It records upstream declarations, including dev and optional platform packages. The two local Rust packages and the terminal root are excluded. No license is applied to EXCHANGE by this file.
+This is a source repository inventory for the audited lockfiles. It records upstream declarations, including dev and optional platform packages. The two local Rust packages and the terminal root are excluded. See [LICENSE](LICENSE) for the original EXCHANGE code.
 
 The core crate is standard library only. The gateway uses Axum and Tokio (MIT) and Serde and serde_json (MIT or Apache-2.0). The UI uses React and React DOM (MIT), ECharts (Apache-2.0), zrender (BSD-3-Clause), scheduler (MIT) and tslib (0BSD). Build and browser-test tools are included below. Some upstream packages offer alternatives. Preserve compound conditions where multiple notices apply.
 
 Before distributing compiled artifacts, inventory the packages actually included and package their required license texts, attributions and applicable notices. In particular inspect the ECharts LICENSE, NOTICE and licenses/LICENSE-d3 files in terminal/node_modules, plus zrender, React, React DOM, scheduler and tslib. Include applicable Rust transitives for the target. This inventory alone is not a binary distribution notice bundle.
+
+## Source release compatibility
+
+The dependency declarations permit a source release of the original project under [MIT](https://opensource.org/license/mit). This repository references third-party packages through manifests and lockfiles. It does not relicense them. The applicable permissive paths include MIT and [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) alternatives. For example, r-efi permits MIT as an alternative to LGPL. matchit requires both MIT and [BSD-3-Clause](https://opensource.org/license/bsd-3-clause) terms. unicode-ident additionally requires the [Unicode notice](https://www.unicode.org/license.txt). Also retain applicable [ISC](https://opensource.org/license/isc) notices and account for [0BSD](https://opensource.org/license/0bsd) components.
+
+For a compiled distribution, check the precise built targets, preserve required copyright, license and disclaimer text, observe BSD non-endorsement terms and include applicable Apache notices and modification disclosures. The source-only review does not clear a bundled binary release.
 
 ## Cargo
 

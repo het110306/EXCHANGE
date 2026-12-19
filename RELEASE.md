@@ -1,10 +1,10 @@
 # EXCHANGE V1 · Release checklist
 
-**Decision on 19 December 2026 — Hold publication.** The local research candidate passed the offline gates below. Remaining work includes live transport verification, current dependency advisories, license choice and owner approval. No public release or tag was made. This is a simulator for a trusted local workstation.
+**Decision on 19 December 2026 — Ready for owner review of the source release.** Offline and live gates passed. Publication requires separate owner approval. No public release or tag was made. This is a simulator for a trusted local workstation.
 
 ## Evidence
 
-The reviewed implementation is at 4f77f81, including fixes from 0e34b43. Documentation and screenshots are separate. Checks used Apple Silicon, Rust 1.100.1, Python 3.9.6, Node 24.20.0, npm 11.19.0 and existing Chrome.
+Live verification started from a clean local clone of 17bc6a5, which includes the audited implementation at 4f77f81 and fixes from 0e34b43. The release changes add test coverage, license metadata and documentation. No dependency versions or trading code changed. Checks used Apple Silicon, Rust 1.100.1, Python 3.9.6, Node 24.20.0, npm 11.19.0 and existing Chrome.
 
 - [x] Fresh local clone without copied build directories. Restored 25 npm packages with offline npm ci, scripts disabled. Compiled both Cargo packages with locked offline dependencies. Ran the multi-asset CLI and checked the worked example in the interview guide. This verifies a populated cache, not a cold registry download.
 - [x] Core Rust 39 passed in debug and 39 in release. Gateway 12 regular tests per profile plus three separately executed release experiments. No failures. Historical Phase 7 results agreed on all 60 inventory rows.
@@ -13,6 +13,19 @@ The reviewed implementation is at 4f77f81, including fixes from 0e34b43. Documen
 - [x] Offline Chrome smoke test of the production bundle at 1440 × 900 and 1280 × 800, all six workspaces. Temporary adapters in a disposable clone supplied Rust-generated step-1516 state and archived breaker observations, simulated a lost reply and queue refusal, and exercised retry after switching symbols. LAB JSON matched the seed-1 rows and results, and the downloaded CSV matched the serializer. The first harness omitted the HTML doctype and reported setup overflow. Repeating with production document mode and body margins passed all 12 layout checks. This fixture check does not test sockets, authentication or server startup.
 - [x] Statistical verification with `python3 research/check_release.py`. Recomputed marks, portfolio value, trade statistics, group sums, matched seed designs and 54 summary rows, including percentile intervals using individual uniform draws. Running audit.py reproduced both CSV files unchanged. In a disposable clone a temporary Rust test replayed 180 designs directly through crisis::run in 100-turn blocks. Every observation, event and final agent row matched. TypeScript reductions matched all 360 results. Offline batch serialization from recorded blocks reproduced the compressed archive exactly and refused a second write. See [live reproduction commands](research/README.md).
 - [x] Recomputed historical core, CLI and HTTP benchmark medians from the raw CSVs. These are historical workload-specific timings. Throughput and latency do not generalize to concurrent open-loop load.
+
+## Live verification · 19 December 2026
+
+- [x] Clean local checkout with the documented offline cache option. Built the locked release gateway and production terminal. Verified npm start, private two-token login and the CLI walkthrough. Rebuilt after license metadata changes. No cold registry fetch was attempted under the advisory and license-only external access scope.
+- [x] Eight HTTP and WebSocket gateway cases plus three AGENTS integration cases passed. Covered simultaneous duplicate orders, cross-symbol risk, isolation, malformed wire data, lost HTTP acknowledgement followed by durable restart, torn-tail recovery, gap handling and manual trading.
+- [x] All three existing Chrome workflows passed, including all six workspaces at 1440 × 900 and 1280 × 800. The trading test dropped the first acknowledgement after server execution, switched symbols, injected a busy retry, then obtained the original receipt at sequence 1494. The separate live saturation test below exercised actual HTTP 429 responses.
+- [x] Three additional [release probes](gateway/verify_release.py) passed. A 192-request durable burst admitted 129 orders and refused 63, consistent with one executing job and 128 waiting slots. Refused requests consumed no sequence and a successful retry deduplicated. A stalled subscriber saw a gap, reconstructed the exact REST snapshot after 420 orders, then received sequence 421. Twelve requests raced on one LAB cursor. One succeeded and eleven received Busy. A second token advanced independently. Repeated starts and invalid resets were refused. Burst counts are host-dependent.
+- [x] The [Chrome backlog test](terminal/backlog-check.mjs) held the first history fetch during real WebSocket traffic. It retained the snapshot plus 511 updates, disconnected on frame 513 and synchronized with a new snapshot at sequence 512. The initial test selector matched two loading labels. Scoping it to the loading panel fixed the test without changing the application.
+- [x] Replayed all 180 pairs over authenticated loopback HTTP. The repeat gzip archive matched the committed archive byte for byte. Both the 360-arm statistical audit and the 18 additional validation arms passed. Chrome checked LAB JSON and CSV downloads.
+- [x] Verified all local Markdown paths and anchors. Six distinct README PNGs decoded at 1440 × 900. The installed VS Code Mermaid renderer parsed the architecture block and generated an SVG with 13 nodes and 14 directed edges in Chrome. No external rendering service was used.
+- [x] README labels single-book microbenchmarks, the clock resolution limit, serial HTTP acknowledgements and the two-arm simulation timer separately. No end-to-end capacity is inferred from matching throughput.
+
+See [verification commands](RUNBOOK.md#verify) and [campaign instructions](research/README.md#reproduce).
 
 ## Engineering review
 
@@ -31,18 +44,31 @@ The reviewed implementation is at 4f77f81, including fixes from 0e34b43. Documen
 ## Security, privacy and licensing
 
 - [x] Inspected localhost bindings in the gateway, launcher and Vite configuration. No public listener by default. Bearer-derived trader identity, private snapshots, separate experiment slots and first-frame WebSocket login. Both tokens grant shared AGENTS control. The launcher prints both secrets and the browser holds both in memory. Keep console output private, avoid remote forwarding and never treat the demo as multi-tenant infrastructure.
-- [x] Reviewed the initial 25 commits, 241 reachable file blobs, commit messages, author email domains, paths, compressed research records and screenshot metadata. Pattern checks covered common key prefixes, private keys, 48-hex demo tokens, credential assignments, email and absolute home paths. No credential or private contact match surfaced. Git retains an author name and GitHub noreply identity. The scan is heuristic, excludes unreachable objects and cannot prove the absence of secrets embedded in images. Confirm author attribution before public use.
+- [x] Reviewed the 29 pre-release commits, 267 reachable file blobs and candidate working files, commit messages, author email domains, paths, compressed research records and screenshot metadata. Pattern checks covered common key prefixes, private keys, 48-hex demo tokens, credential assignments, email and absolute home paths. No credential or private contact match surfaced. Git retains an author name and GitHub noreply identity. The scan is heuristic, excludes unreachable objects and cannot prove the absence of secrets embedded in images. The Git author and committer handle is het110306 across these commits.
 - [x] Build products, node_modules and private logs are ignored. The historical journal fixture is explicitly preserved. The research archive and selected screenshots are intentional.
 - [x] [Dependency inventory](DEPENDENCIES.md) from both lockfiles. All 75 cached Cargo archives matched their locked SHA-256 hashes. All 75 npm package entries have integrity fields and use the public npm registry. Offline npm ci checked applicable packages. These checks cannot establish current vulnerability status.
 
-**License recommendation for owner review.** Consider MIT for the original code if the aim is straightforward reuse, modification and commercial adoption with notice retention and a warranty disclaimer. It has no express patent grant. Review Apache-2.0 instead if an explicit patent grant matters. Confirm rights to the data and screenshots separately and preserve third-party terms. No project license has been selected or applied. This is a licensing recommendation for review, not legal advice.
+### Dependency advisories
 
-## Before a public release
+On 19 December 2026, [npm audit](https://docs.npmjs.com/cli/v11/commands/npm-audit/) against registry.npmjs.org reported zero known vulnerabilities across 75 dependency entries, including development and optional packages. The root Cargo lockfile contains only EXCHANGE. Compared all 75 registry entries in the gateway lockfile with the official [RustSec database snapshot](https://github.com/RustSec/advisory-db/tree/5d94d31d658764648610f41b095c1408ac29fa34). The snapshot contained 1,642 crate advisory files. Forty-one records matched 18 locked crate names. Every pinned version matched a patched range.
 
-- [ ] With localhost permission, repeat the launcher login, gateway/verify.py, gateway/verify_agents.py and terminal npm test from a fresh clone. Check live reconnect, authentication, concurrent orders, retries, interruption recovery and both export formats. Run the campaign through HTTP and compare the archive. Earlier Phase 8 passes predate audit changes.
-- [ ] With external permission, run npm audit including dev dependencies and check both Cargo lockfiles against current Rust advisories. cargo-audit and gitleaks were unavailable locally. Triage findings and rerun affected checks. Verify fresh registry installation.
-- [ ] Confirm Git attribution, perform a final secret scan, approve a project license and prepare notices for any distributed binaries.
-- [ ] Owner reviews the candidate, documentation, data size and credentials policy, then separately authorizes any release actions.
+cargo-audit was unavailable. A local script read advisory package and patched fields, then checked the matching constraints with the SemVer library already bundled with npm. The matching ranges were also inspected directly, including alternative branches and prereleases. No additional tools were installed. This is a point-in-time comparison of locked packages. It does not certify application code, future advisories or unrelated toolchains.
+
+| Reviewed advisory family | Applicability |
+|---|---|
+| [serde_json stack exhaustion](https://rustsec.org/advisories/RUSTSEC-2026-0650.html), RawValue and map-key handling | JSON input reaches the gateway. Locked 1.0.157 includes the relevant fixes at 1.0.156 and 1.0.157. |
+| [Tokio interval race](https://rustsec.org/advisories/RUSTSEC-2026-0384.html) and AsyncFd safety | 1.54.2 clears the 1.54.1 and 1.53.3 respective patched thresholds. |
+| [bytes reserve overflow](https://rustsec.org/advisories/RUSTSEC-2026-0007.html) | 1.12.2 exceeds the 1.11.1 fix. |
+| [rand custom logger](https://rustsec.org/advisories/RUSTSEC-2026-0097.html) | Locked 0.9.5 is on the patched 0.9 branch from 0.9.3. Agent decisions use a separate seeded generator. |
+
+No applicable vulnerability required an upgrade. Repeat checks if the release is delayed or the lockfiles change.
+
+### License and publication
+
+- [x] Applied [MIT](LICENSE) to the original project with the repository author handle. Reviewed permissive license alternatives and cumulative obligations in the [inventory](DEPENDENCIES.md). Dependencies keep their own licenses.
+- [x] Checked Git integrity, ignored private artifacts and retained research data, historical fixtures and screenshots. No credential-pattern findings.
+- [ ] Owner approves the [proposed v1.0.0 notes](RELEASE_NOTES.md), public attribution and publication. No remote operations are part of verification.
+- [ ] If distributing built artifacts in the future, prepare target-specific third-party license and notice bundles. This review covers a source release only.
 
 ## Suggested GitHub metadata
 
