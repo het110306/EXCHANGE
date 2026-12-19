@@ -1,6 +1,6 @@
 # Project Exchange · progress and acceptance criteria
 
-**Phases 0–7 verified. [Launch the agent lab](README.md#phase-7--agent-laboratory).** [Run the local gateway](README.md#phase-5-quick-start). [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
+**Phases 0–8 implemented. See the [release checklist](RELEASE.md). [Launch the agent lab](RUNBOOK.md#phase-7--agent-laboratory).** [Run the local gateway](RUNBOOK.md#phase-5-quick-start). [Run the multi-instrument CLI](README.md) or inspect [measured Phase 3 performance](benchmarks/README.md). Target V1 date is 23 December 2026. All instruments and funds are synthetic.
 
 Read [LEARNING.md](LEARNING.md) for the rulebook and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full design. This roadmap splits the earlier phases into smaller demonstrations. Update progress, acceptance evidence and learning notes together at each milestone. Keep each change independently reviewable.
 
@@ -218,7 +218,7 @@ Build the release binary, then run `python3 tests/replay.py` and `python3 tests/
 - [x] One sequencer and one cash balance per trader cover all symbols. Independent inventory, cost lots and sell holds reconcile to each instrument's opening supply.
 - [x] Test overlapping buys, cancel on the wrong book, reuse of proceeds, independent marks, partial release, self-crosses, maximum inventory and missing valuations.
 - [x] Verify restart and replay across active orders, history, marks, accounts and aggregate P&L. The 13-record [multi demo](examples/multi.txt) reproduced stdout and its final state 4c354efd8b282f16 and chain 402a81fecf6bfc1d. The original [Phase 3 V1 fixture](tests/phase3-v1.log) also verified unchanged.
-- [x] 38 Rust tests per profile and 19 fixed Python tests/groups passed. Repeated both earlier 100,000-command campaigns and the 100,000-record replay check. See [verification commands](README.md#verify).
+- [x] 38 Rust tests per profile and 19 fixed Python tests/groups passed. Repeated both earlier 100,000-command campaigns and the 100,000-record replay check. See [verification commands](RUNBOOK.md#verify).
 
 [The multi-instrument campaign](tests/verify_multi.py) ran seeds 2000–2099 with six funded accounts per session and 1,000 trading requests per seed, excluding setup and inspection. The input SHA-256 including inspection commands was `6c1b7c1e089556defb4d322f1c1abe03e7eb8df1353fa544051dbda2b57e203a`. Each debug and release report, all books, portfolio snapshots and final histories matched the independent Python model. No global cash, per-symbol inventory, hold or equity discrepancies.
 
@@ -240,13 +240,13 @@ Build the release binary, then run `python3 tests/replay.py` and `python3 tests/
 - [x] Discard an HTTP acknowledgement after WebSocket publication, kill the server, resume and retry. Recover original results for fills and rejects, trim a torn suffix, refuse complete corruption and continue at the next sequence.
 - [x] Record five trials each of local HTTP memory, socket visibility and HTTP durable performance. [Method and results](benchmarks/README.md#phase-5-loopback-gateway).
 
-**Verification.** 38 existing Rust tests and four gateway tests passed in each profile. All 19 existing fixed Python groups and eight [live gateway tests](gateway/verify.py) passed. All four previous 100,000-command campaigns passed, preserving the matching, funded and multi input digests and verified replay. The [self-contained demo](gateway/demo.py) printed one two-lot trade and three sequenced outcomes with one duplicate. See [build and test commands](README.md#verify).
+**Verification.** 38 existing Rust tests and four gateway tests passed in each profile. All 19 existing fixed Python groups and eight [live gateway tests](gateway/verify.py) passed. All four previous 100,000-command campaigns passed, preserving the matching, funded and multi input digests and verified replay. The [self-contained demo](gateway/demo.py) printed one two-lot trade and three sequenced outcomes with one duplicate. See [build and test commands](RUNBOOK.md#verify).
 
 **Remaining limits.** Fixed local two-account setup, static bearer credentials, no public deployment. Command and broadcast buffers are bounded. Session histories, retry entries, open connections and full snapshots have no global memory cap. Recovery starts from record one. Health readings share the command queue. Phase 6, networking beyond localhost and autonomous agents have not started. V1 target remains 23 December 2026.
 
 ## Phase 6 · Trading terminal · 19 December 2026
 
-- [x] [Launch](README.md#phase-6--trading-terminal) a loopback React, TypeScript and Vite production preview with a fresh Rust gateway. No backend or matching rule changes.
+- [x] [Launch](RUNBOOK.md#phase-6--trading-terminal) a loopback React, TypeScript and Vite production preview with a fresh Rust gateway. No backend or matching rule changes.
 - [x] Watch three symbols, inspect ECharts execution bars, volume, depth, observed liquidity, ordered tape and live market metrics. Submit and cancel against funded accounts.
 - [x] Seed 1977 issued 1,488 real simulator commands including 80 cancels. ALPHA produced 401 executions and 801 lots. Account 01 ended with ₹233.71 available, ₹370.98 held, ₹1,006.81 equity and ₹6.81 realized gain.
 - [x] Production build passed. Chrome at 1440 × 900 exercised invalid and valid login, loading, empty state, seeding, charts, switching, funds and inventory rejection, double-click protection, placing, cancelling, filling, disconnect and a simulated gap. Compared volume, VWAP and equity with REST. [Browser test](terminal/verify.mjs) and [12 calculation and sequence assertions](terminal/calculations.mjs) passed. Fixed clipped portfolio metrics during visual inspection.
@@ -260,7 +260,7 @@ Build the release binary, then run `python3 tests/replay.py` and `python3 tests/
 - [x] Add optional cumulative VWAP and 10/20-bar moving averages, portfolio weights, depth analysis, execution-size distribution, and gateway monitoring. No Rust changes or added dependencies.
 - [x] TypeScript and Vite production build passed. JS bundle 864.22 kB minified and 287.73 kB gzip. The Vite size warning remains.
 - [x] 16 model assertions passed and Chrome completed the Phase 6 trading workflow through sequence 1493, including duplicate-click suppression, account isolation views, risk rejections, market execution, cancellation, socket closure and injected gap recovery. Tested command navigation, divider resizing and overlays. The browser suite now launches its own isolated gateway because the standard port was occupied.
-- [x] [Actual captures](README.md#phase-61--institutional-workstation) at 1280 × 800 and 1440 × 900. Trading, depth, liquidity, portfolio, microstructure and system passed 12 fit and scroll checks. Additional crosshair capture at 1440 × 900. Only the frontend checks were repeated for 6.1.
+- [x] [Actual captures](RUNBOOK.md#phase-61--institutional-workstation) at 1280 × 800 and 1440 × 900. Trading, depth, liquidity, portfolio, microstructure and system passed 12 fit and scroll checks. Additional crosshair capture at 1440 × 900. Only the frontend checks were repeated for 6.1.
 
 Browser history and panel settings are local to the current view. The session badge tracks demo initiation within this login. Durable recordings do not carry a seed flag. System charts show process averages. Full historical backfill and chart recreation on updates remain scaling limits. Phase 7 awaits approval.
 
@@ -284,3 +284,7 @@ Limits include one bounded in-memory experiment per process, no persistent agent
 - [x] [Measured resource costs](research/README.md#resource-profile) through 10,000 turns per arm for 10, 50 and 100 agents. Keep full-copy rollback.
 
 Limits include finite uncalibrated synthetic scenarios, no manual intervention inside research pairs, pull-based pacing, in-memory state and browser-bound results until export. The original manual history remains unbounded. The release audit and publication are separate decisions.
+
+## V1 · Final audit
+
+The [release checklist](RELEASE.md) records the verification boundary and remaining gates. The [interview guide](INTERVIEW_GUIDE.md) follows one order through the system. See the [changelog](CHANGELOG.md) for audit corrections and compatibility.

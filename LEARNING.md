@@ -353,7 +353,7 @@ A process kill after a successful acknowledgement preserves the synced record un
 
 ## Phase 4 · Separate books, shared purchasing power
 
-The demonstration universe consists of three synthetic instruments in the same simulated currency. ALPHA trades in 5-paise ticks, BETA in 10-paise ticks and GAMMA in 1-paise ticks. Each lot is one unit. [Run the demonstration](README.md#run) and inspect [its command stream](examples/multi.txt).
+The demonstration universe consists of three synthetic instruments in the same simulated currency. ALPHA trades in 5-paise ticks, BETA in 10-paise ticks and GAMMA in 1-paise ticks. Each lot is one unit. [Run the demonstration](RUNBOOK.md#run-the-cli) and inspect [its command stream](examples/multi.txt).
 
 ### One sequencer and one ledger
 
