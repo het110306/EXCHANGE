@@ -193,7 +193,7 @@ async fn experiment(State(app):State<App>, Extension(owner):Extension<Trader>,
     let mut slot=slots[owner.get() as usize-1].clone().try_lock_owned()
         .map_err(|_|Problem(StatusCode::TOO_MANY_REQUESTS,"Busy"))?;
     tokio::task::spawn_blocking(move || {
-        agents::crisis::run(&mut slot,req).map(Json).map_err(|code|Problem(StatusCode::CONFLICT,code))
+        agents::crisis::submit(&mut slot,req).map(Json).map_err(|code|Problem(StatusCode::CONFLICT,code))
     }).await.map_err(|_|Problem(StatusCode::INTERNAL_SERVER_ERROR,"LabStopped"))?
 }
 

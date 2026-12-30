@@ -7,7 +7,9 @@
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "test": "node calculations.mjs && node verify.mjs && node agents-check.mjs && node crisis-check.mjs",
-    "start": "node launch.mjs"
+    "start": "node launch.mjs",
+    "crash:record": "node crash-record.mjs",
+    "crash:study": "node crash-study.mjs && python3 ../research/crash.py"
   },
   "dependencies": {
     "react": "^19",

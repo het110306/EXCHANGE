@@ -1,4 +1,4 @@
-// Numeric book observations are bounded by 4,020 units and u32 ticks.
+// Numeric book observations are bounded by 4,020 units and u32 ticks (200,020 in deep-book runs).
 // Monetary amounts stay decimal strings. Ratios and statistics are estimates.
 export const scenarios=['Flash','Withdrawal','Panic','Fundamental','Contagion','Breaker']
 export const symbols=['ALPHA','BETA','GAMMA']
@@ -24,7 +24,8 @@ function correlation(pairs:number[][]){
   const a=mean(x)!,b=mean(y)!
   return sum(pairs.map(([u,v])=>(u-a)*(v-b)))/Math.sqrt(sum(x.map(u=>(u-a)**2))*sum(y.map(v=>(v-b)**2)))
 }
-export function analyze(a:Arm,d:Design){
+export function analyze(a:Arm,d:Design&{deep?:object}){
+  const opening=d.deep?4000:40
   const base=a.rows.slice(0,d.baseline),post=a.rows.slice(d.baseline)
   const returns:(number|null)[][]=[]
   for(let i=20;i<=post.length;i+=20){
@@ -84,7 +85,7 @@ export function analyze(a:Arm,d:Design){
     const members=a.agents.filter(t=>t.family===i)
     const pnl=members.length&&members.every(t=>t.unrealized!==null)?
       String(members.reduce((v,t)=>v+BigInt(t.realized)+BigInt(t.unrealized!),0n)):null
-    const exposure=members.length?sum(members.map(t=>sum(t.inventory.map(x=>Math.abs(x-40))))):null
+    const exposure=members.length?sum(members.map(t=>sum(t.inventory.map(x=>Math.abs(x-opening))))):null
     return {family,pnl,exposure}
   })
   return {corr,portfolioDD,markets,groups}

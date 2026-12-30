@@ -12,13 +12,17 @@ pub fn demo() -> MultiSession {
 }
 
 pub fn funded(count: u64) -> MultiSession {
+    funded_with(count, crate::agents::OLD)
+}
+
+pub fn funded_with(count: u64, profile: crate::agents::Profile) -> MultiSession {
     let mut engine = MultiSession::default();
     engine.create(Trader::new(1).unwrap(), 100_000, [(0, 0); 3]).unwrap();
     engine.create(Trader::new(2).unwrap(), 100_000,
                   [(20, 1800), (20, 700), (20, 1500)]).unwrap();
     for n in 0..count {
-        engine.create(Trader::new(3+n).unwrap(), 500_000,
-                      crate::agents::BASIS.map(|p| (40, p))).unwrap();
+        engine.create(Trader::new(3+n).unwrap(), profile.cash,
+                      crate::agents::BASIS.map(|p| (profile.units, p))).unwrap();
     }
     engine.start().unwrap();
     engine

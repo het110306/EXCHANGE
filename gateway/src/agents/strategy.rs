@@ -1,8 +1,10 @@
 //! Only the current book, past prints, own position and local random stream
 //! enter a decision. No mutable exchange, clock or other accounts are exposed.
 use exchange::{Command, LimitOrder, Lots, PriceTicks, Side};
+use exchange::accounts::Trader;
 use exchange::multi::{Instrument, MultiSession};
-use super::{Agent, Config, BASIS};
+use std::num::NonZeroU32;
+use super::{Agent, Config, Profile, BASIS};
 
 pub struct Random(pub u64);
 
@@ -15,6 +17,51 @@ impl Random {
         z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
         (z ^ (z >> 31)) % range
     }
+}
+
+const LEVELS: i64 = 48;
+
+/// Deep-profile ALPHA quotes. A second private stream leaves the draws behind every
+/// ordinary decision exactly where they were.
+pub struct Ladder {
+    rng: Random,
+    hump: i64,
+}
+
+impl Ladder {
+    pub fn new(seed: u32, i: usize) -> Self {
+        let mut rng = Random(((u64::from(seed)<<32) | (i+1) as u64) ^ 0x6c61646465720000);
+        let hump = 8 + rng.draw(17) as i64;
+        Self { rng, hump }
+    }
+
+    // Thin at the touch, deepest at the hump, tapering to the outer edge.
+    fn shape(&self, x: i64, edge: i64) -> i64 {
+        if x<=self.hump { 2 + 8*x/self.hump } else { 10 - 7*(x-self.hump)/(edge-self.hump) }
+    }
+
+    /// Always takes the same number of draws, whatever the book looks like.
+    pub(super) fn quote(&mut self, trader: Trader, center: i64, d: i64) -> Vec<Command> {
+        let edge = d+LEVELS-1;
+        let mut orders = vec![];
+        for x in d..=edge {
+            for (side,price) in [(Side::Buy,center-x),(Side::Sell,center+x)] {
+                let noise = 50 + self.rng.draw(101) as i64;
+                let block = if self.rng.draw(12)==0 {4} else {1};
+                let lots = (self.shape(x,edge)*noise*block/100).max(1) as u32;
+                // Skip prices below one tick. Clamping would pile the tail onto one level.
+                if let Some(limit) = u32::try_from(price).ok().and_then(NonZeroU32::new) {
+                    orders.push(Command::Limit(LimitOrder { trader, side,
+                        lots: Lots(lots.try_into().unwrap()), limit: PriceTicks(limit) }));
+                }
+            }
+        }
+        orders
+    }
+}
+
+fn inventory_shift(inventory: i64, skew: u32, p: Profile) -> i64 {
+    (inventory-p.units as i64)*skew as i64/(10*p.scale)
 }
 
 pub struct Observation {
@@ -72,8 +119,11 @@ impl Agent {
         match self.family {
             0 => {
                 let mid = o.bid.zip(o.ask).map(|(b,a)| (a+b)/2).unwrap_or(reference);
-                let center = (mid - (o.inventory-40)*cfg.skew as i64/10)
+                let center = (mid - inventory_shift(o.inventory,cfg.skew,self.profile))
                     .clamp(d+1, u32::MAX as i64-d);
+                if let Some(ladder) = self.ladder.as_mut().filter(|_|s==Instrument::Alpha) {
+                    return ladder.quote(trader,center,d);
+                }
                 vec![limit(true, center-d), limit(false, center+d)]
             }
             1 if full => {

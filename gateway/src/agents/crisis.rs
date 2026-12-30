@@ -1,10 +1,10 @@
 //! Independent, pull-paced pairs. No feed, manual ingress or shared exchange state.
 use super::*;
-use crate::session::Session;
+use crate::{session::Session,venue::Depth};
 use exchange::{Lots,Side};
 
 #[derive(Clone,Copy,Deserialize,Debug,PartialEq)]
-pub enum Scenario { Flash, Withdrawal, Panic, Fundamental, Contagion, Breaker }
+pub enum Scenario { Flash, Withdrawal, Panic, Fundamental, Contagion, Breaker, Crash }
 
 #[derive(Clone,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -34,20 +34,43 @@ impl Design {
     }
 }
 
+/// Opt-in deep ALPHA book. Kept beside Design, whose format is part of the published archive.
+#[derive(Clone,Copy,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Deep {
+    // Percent of makers that leave ALPHA. Selling keeps its own intensity.
+    withdraw: u32,
+    #[serde(default)]
+    levels: bool,
+}
+
 struct Arm {
     w: Writer,
     shock: Option<Scenario>,
     reference: Option<u32>,
     reopen: u32,
     events: Vec<(u32,String)>,
+    deep: Option<Deep>,
+    // Lowest bid of the ladder most recently placed by the first maker that stays.
+    edge: Option<u32>,
 }
 
 impl Arm {
     fn new(config:Config,shock:Option<Scenario>)->io::Result<Self>{
         let (session,log)=Session::open("--lab",None)?;
-        let mut w=Writer::new(session,log);
+        Self::prepare(Writer::new(session,log),config,shock,None)
+    }
+
+    fn deep(config:Config,shock:Option<Scenario>,deep:Deep)->io::Result<Self>{
+        let agents=config.counts.iter().map(|&n|u64::from(n)).sum();
+        let mut w=Writer::new(Session::deep(agents),None);
+        w.lab.as_mut().unwrap().profile=DEEP;
+        Self::prepare(w,config,shock,Some(deep))
+    }
+
+    fn prepare(mut w:Writer,config:Config,shock:Option<Scenario>,deep:Option<Deep>)->io::Result<Self>{
         w.control(Control::Prepare{config})?.unwrap();
-        Ok(Self{w,shock,reference:None,reopen:0,events:vec![]})
+        Ok(Self{w,shock,reference:None,reopen:0,events:vec![],deep,edge:None})
     }
 
     fn lab(&self)->&Lab { self.w.lab.as_ref().unwrap() }
@@ -61,11 +84,12 @@ impl Arm {
         let maker=self.lab().agents[i].family==0;
         let active=t>d.baseline && t<=d.baseline+d.shock;
         let shock=if active {self.shock} else {None};
-        let makers=(u32::from(d.counts[0])*d.intensity).div_ceil(100) as usize;
+        let leave=self.deep.map_or(d.intensity,|v|v.withdraw);
+        let makers=(u32::from(d.counts[0])*leave).div_ceil(100) as usize;
         if t==d.baseline+1 {
             self.reference=self.w.session.engine.mark(alpha);
             self.events.push((t,format!("Window · {:?}",self.shock.unwrap_or(d.scenario))));
-            if shock==Some(Withdrawal) {
+            if matches!(shock,Some(Withdrawal|Crash)) {
                 for j in 0..makers {
                     self.w.withdraw(alpha,Some(self.lab().agents[j].id))?;
                 }
@@ -80,7 +104,7 @@ impl Arm {
         // Independent intervention draw. Always run the normal decision to preserve private RNG alignment.
         let selected=Random((u64::from(d.seed)<<32)^u64::from(t)^0xa12bfa19).draw(100)<d.intensity as u64;
         let forced=match shock {
-            Some(Flash|Breaker|Contagion) if !maker && selected=>{
+            Some(Flash|Breaker|Contagion|Crash) if !maker && selected=>{
                 s=alpha;
                 // Raise cash elsewhere only when ALPHA losses breach this account's cash buffer.
                 if shock==Some(Contagion) {
@@ -88,7 +112,7 @@ impl Arm {
                     let p=e.portfolio(owner).unwrap();
                     if let Some((base,last))=self.reference.zip(e.mark(alpha)) {
                         let loss=u128::from(base.saturating_sub(last))*alpha.tick()*p.positions[0].units.total();
-                        if loss>0 && p.cash.available<500000+loss {
+                        if loss>0 && p.cash.available<self.lab().agents[i].profile.cash+loss {
                             s=SYMBOLS[1+(t%2) as usize];
                             self.events.push((t,format!("#{} cash call · {}",owner,s.symbol())));
                         }
@@ -114,7 +138,17 @@ impl Arm {
             let q=if shock==Some(Panic){2}else{2+d.intensity/10};
             actions=vec![Command::MarketSell{trader:owner,lots:Lots(q.try_into().unwrap())}];
         }
-        if shock==Some(Withdrawal) && s==alpha && i<makers {actions.clear();}
+        if matches!(shock,Some(Withdrawal|Crash)) && s==alpha && i<makers {actions.clear();}
+        if self.deep.is_some() && s==alpha && i==makers && maker {
+            self.edge=actions.iter().filter_map(|c|match c {
+                Command::Limit(o) if o.side==Side::Buy=>Some(o.limit.0.get()),
+                _=>None,
+            }).min();
+        }
+        let requested:u32=if forced {actions.iter().map(|c|match c {
+            Command::MarketSell{lots,..}=>lots.0.get(),
+            _=>0,
+        }).sum()} else {0};
         let mut fills=vec![];
         let (mut orders,mut rejects,mut blocked)=(0,0,0);
         for cmd in actions {
@@ -154,13 +188,25 @@ impl Arm {
                 .map(|(a,b)|a.0.get()-b.0.get());
             (e.mark(k),depth(b.bids()),depth(b.asks()),spread)
         });
+        let levels=if self.deep.is_some_and(|v|v.levels) {
+            let Depth{bids,asks}=Depth::read(e,alpha);
+            json!([bids.into_iter().map(|(p,q)|(p,q as u64)).collect::<Vec<_>>(),
+                   asks.into_iter().map(|(p,q)|(p,q as u64)).collect::<Vec<_>>()])
+        } else {Value::Null};
         // Last observation precedes terminal cleanup so depth does not mechanically fall to zero.
         if t==lab.config.as_ref().unwrap().horizon {
             self.events.push((t,"Complete".into()));
             self.w.finish(Mode::Complete)?;
         }
-        Ok(json!({"books":books,"equity":equity.map(|v|v.to_string()),"asset":s as usize,
-            "fills":fills,"orders":orders,"rejects":rejects,"blocked":blocked}))
+        let mut row=json!({"books":books,"equity":equity.map(|v|v.to_string()),"asset":s as usize,
+            "fills":fills,"orders":orders,"rejects":rejects,"blocked":blocked});
+        if let Some(deep)=self.deep {
+            let filled:u32=if forced {fills.iter().map(|f|f.1).sum()} else {0};
+            row["forced"]=json!([requested,filled]);
+            row["edge"]=json!(self.edge);
+            if deep.levels {row["levels"]=levels;}
+        }
+        Ok(row)
     }
 
     fn block(&mut self,d:&Design,n:u32)->io::Result<Value>{
@@ -179,17 +225,34 @@ impl Arm {
 
 pub struct Pair { id:String, design:Design, arms:[Arm;2] }
 
+pub struct Request {
+    id:String,
+    offset:u32,
+    design:Option<Design>,
+    reset:bool,
+}
+
+/// The wire form. Without the extra key it means exactly what Request always meant.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Request {
+pub struct Input {
     id:String,
     offset:u32,
     design:Option<Design>,
     #[serde(default)]
     reset:bool,
+    deep:Option<Deep>,
 }
 
-pub fn run(slot:&mut Option<Pair>,req:Request)->Result<Value,&'static str>{
+pub fn submit(slot:&mut Option<Pair>,v:Input)->Result<Value,&'static str>{
+    run_with(slot,Request{id:v.id,offset:v.offset,design:v.design,reset:v.reset},v.deep)
+}
+
+#[cfg(test)]
+fn run(slot:&mut Option<Pair>,req:Request)->Result<Value,&'static str>{run_with(slot,req,None)}
+
+fn run_with(slot:&mut Option<Pair>,req:Request,deep:Option<Deep>)->Result<Value,&'static str>{
+    if deep.is_some() && req.design.is_none() {return Err("InvalidDesign");}
     if req.id.is_empty() || req.id.len()>64 {return Err("InvalidId");}
     if req.reset {
         if req.design.is_some() {return Err("InvalidReset");}
@@ -202,11 +265,18 @@ pub fn run(slot:&mut Option<Pair>,req:Request)->Result<Value,&'static str>{
         // A late duplicate of block zero must not rewind an active pair.
         if slot.as_ref().is_some_and(|p|p.id==req.id) {return Err("StaleRun");}
         let cfg=d.config().ok_or("InvalidDesign")?;
+        let fits=match deep {
+            None=>d.scenario!=Scenario::Crash,
+            Some(v)=>(1..=100).contains(&v.withdraw) && d.control_skew.is_none()
+                && matches!(d.scenario,Scenario::Crash|Scenario::Withdrawal),
+        };
+        if !fits {return Err("InvalidDesign");}
         let control=if d.control_skew.is_some(){Some(d.scenario)}
-            else if d.scenario==Scenario::Breaker {Some(Scenario::Flash)} else {None};
+            else if matches!(d.scenario,Scenario::Breaker|Scenario::Crash) {Some(Scenario::Flash)} else {None};
         let mut c=cfg.clone();
         c.skew=d.control_skew.unwrap_or(c.skew);
-        let arms=[Arm::new(c,control).map_err(|_|"Setup")?,Arm::new(cfg,Some(d.scenario)).map_err(|_|"Setup")?];
+        let open=|c,shock|match deep {Some(v)=>Arm::deep(c,shock,v),None=>Arm::new(c,shock)}.map_err(|_|"Setup");
+        let arms=[open(c,control)?,open(cfg,Some(d.scenario))?];
         *slot=Some(Pair{id:req.id.clone(),design:d,arms});
     }
     let pair=slot.as_mut().ok_or("NoRun")?;
@@ -218,6 +288,10 @@ pub fn run(slot:&mut Option<Pair>,req:Request)->Result<Value,&'static str>{
     if result.is_err() || a.lab().mode==Mode::Complete {*slot=None;}
     result.map_err(|_|"SimulationStopped")
 }
+
+#[cfg(test)]
+#[path="deep_tests.rs"]
+mod deep_tests;
 
 #[cfg(test)]
 mod checks {

@@ -129,6 +129,18 @@ Use start with the same config for automatic pacing. Prepare and start are avail
 
 Counts are nonnegative and sum to 1–100. Family order is maker, momentum, reversion, noise, fundamental, taker. Their parameter ranges are 1–20, 1–100, 1–500, 0–100, 1–100 and 0–100. Valid window is 2–64, skew 0–20, max_lots 1–100, horizon 1–10000 and seed unsigned 32-bit. See [the model](../LEARNING.md#phase-7--artificial-markets) for units.
 
+## Deep-book pairs
+
+Optional. Add a `deep` object beside `design` in the offset-zero request below. Without it nothing changes.
+
+```json
+{"id":"deep-1","offset":0,"deep":{"withdraw":90,"levels":true},"design":{"scenario":"Crash","seed":1,"counts":[15,5,5,10,5,10],"baseline":2000,"shock":200,"recovery":600,"intensity":65,"threshold":60,"halt":50,"skew":3}}
+```
+
+Each active agent opens with 50,000,000 paise and 4,000 units per symbol, and makers quote a 48-level ALPHA ladder. Withdraw is the percentage of makers (1–100, rounded up) that leave ALPHA during the shock. Scenario must be Crash (forced selling in both arms, withdrawal in treatment only) or Withdrawal (no selling in either arm). Crash requires deep, and control_skew must be null.
+
+Each row gains forced, [requested,filled] lots of forced selling, and edge, the lowest bid in the latest ladder of the first maker that stays. With levels true it also gains levels, ALPHA [bids,asks] after the turn, each a price-ascending list of [ticks,lots]. Quantities are bounded by 200,020 units per asset. See [the frozen design](../docs/crash/PLAN.md).
+
 ## Phase 8 · Paired experiments
 
 Authenticated POST /v1/experiment, --lab only. Each human token has one isolated pair slot. Starting with a fresh ID replaces the previous pair for that token. Reusing the current ID to start again fails with 409. Avoid concurrent tabs on one token. Try-lock admission happens before spawning blocking work. An occupied slot returns 429. The main sequencer and its sequence numbers are independent. There is no manual order route into either copy.

@@ -7,10 +7,24 @@ use std::{collections::VecDeque, io, time::{Instant,Duration}};
 use exchange::{Command, Disposition, Report, accounts::Trader, multi::{Instrument,MultiSession,SYMBOLS}};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value,json};
-use strategy::{Observation, Random};
+use strategy::{Ladder, Observation, Random};
 use crate::worker::Writer;
 
 pub const BASIS: [u32;3] = [500,130,580];
+
+/// Opening balances of each agent, plus the maker behaviour that depends on them.
+#[derive(Clone,Copy)]
+pub struct Profile {
+    pub cash: u128,
+    pub units: u64,
+    // Inventory skew is a fraction of opening units, so it shrinks as balances grow.
+    scale: i64,
+    ladder: bool,
+}
+
+pub const OLD: Profile = Profile { cash:500_000, units:40, scale:1, ladder:false };
+pub const DEEP: Profile = Profile { cash:50_000_000, units:4000, scale:100, ladder:true };
+
 const FAMILIES: [&str;6] = ["Maker","Momentum","Reversion","Noise","Fundamental","Taker"];
 
 #[derive(Clone,Deserialize,Serialize)]
@@ -61,6 +75,8 @@ struct Agent {
     peak: u128,
     drawdown: u128,
     curve: VecDeque<(u32,String)>,
+    profile: Profile,
+    ladder: Option<Ladder>,
 }
 
 #[derive(PartialEq,Debug,Clone,Copy)]
@@ -75,6 +91,7 @@ pub struct Lab {
     agents: Vec<Agent>,
     logs: VecDeque<Value>,
     due: Option<Instant>,
+    profile: Profile,
 }
 
 fn push<T>(queue: &mut VecDeque<T>, item: T) {
@@ -85,7 +102,7 @@ fn push<T>(queue: &mut VecDeque<T>, item: T) {
 impl Lab {
     pub fn idle() -> Self {
         Self { mode:Mode::Idle, config:None, turn:0, order:vec![], schedule:Random(0),
-               agents:vec![], logs:VecDeque::new(), due:None }
+               agents:vec![], logs:VecDeque::new(), due:None, profile:OLD }
     }
 
     fn prepare(&mut self, config: Config) {
@@ -100,7 +117,8 @@ impl Lab {
                 self.agents.push(Agent {
                     id: Trader::new(i as u64+3).unwrap(), family, size, bias, rng,
                     parameter:config.parameters[family], orders:0, rejects:0, fills:0,
-                    peak:0, drawdown:0, curve:VecDeque::new(),
+                    peak:0, drawdown:0, curve:VecDeque::new(), profile:self.profile,
+                    ladder:(self.profile.ladder && family==0).then(||Ladder::new(config.seed,i)),
                 });
             }
         }

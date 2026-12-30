@@ -63,6 +63,11 @@ impl Session {
         }
     }
 
+    /// Isolated deep-book venue. Only paired experiments can open one.
+    pub fn deep(agents: u64) -> Self {
+        Self { engine: venue::funded_with(agents, crate::agents::DEEP), cache: HashMap::new() }
+    }
+
     pub fn lookup(&self, entry: &Entry) -> Lookup {
         match self.cache.get(&entry.key) {
             None => Lookup::New,
