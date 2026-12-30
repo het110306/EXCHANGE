@@ -2,9 +2,9 @@
 
 This is a source repository inventory for the audited lockfiles. It records upstream declarations, including dev and optional platform packages. The two local Rust packages and the terminal root are excluded. See [LICENSE](LICENSE) for the original EXCHANGE code.
 
-The core crate is standard library only. The gateway uses Axum and Tokio (MIT) and Serde and serde_json (MIT or Apache-2.0). The UI uses React and React DOM (MIT), ECharts (Apache-2.0), zrender (BSD-3-Clause), scheduler (MIT) and tslib (0BSD). Build and browser-test tools are included below. Some upstream packages offer alternatives. Preserve compound conditions where multiple notices apply.
+The core crate is standard library only. The gateway uses Axum and Tokio (MIT) and Serde and serde_json (MIT or Apache-2.0). The UI uses React and React DOM (MIT), Three.js on the CRASH page only (MIT), ECharts (Apache-2.0), zrender (BSD-3-Clause), scheduler (MIT) and tslib (0BSD). Build and browser-test tools are included below. Some upstream packages offer alternatives. Preserve compound conditions where multiple notices apply.
 
-Before distributing compiled artifacts, inventory the packages actually included and package their required license texts, attributions and applicable notices. In particular inspect the ECharts LICENSE, NOTICE and licenses/LICENSE-d3 files in terminal/node_modules, plus zrender, React, React DOM, scheduler and tslib. Include applicable Rust transitives for the target. This inventory alone is not a binary distribution notice bundle.
+Before distributing compiled artifacts, inventory the packages actually included and package their required license texts, attributions and applicable notices. In particular inspect the ECharts LICENSE, NOTICE and licenses/LICENSE-d3 files in terminal/node_modules, plus zrender, Three.js, React, React DOM, scheduler and tslib. Include applicable Rust transitives for the target. This inventory alone is not a binary distribution notice bundle.
 
 ## Source release compatibility
 
@@ -100,6 +100,7 @@ From the packages section of terminal/package-lock.json. Optional platform varia
 
 | Package | Version | Declared license |
 |---|---|---|
+| @dimforge/rapier3d-compat | 0.21.0 | Apache-2.0 |
 | @esbuild/aix-ppc64 | 0.28.2 | MIT |
 | @esbuild/android-arm | 0.28.2 | MIT |
 | @esbuild/android-arm64 | 0.28.2 | MIT |
@@ -152,14 +153,20 @@ From the packages section of terminal/package-lock.json. Optional platform varia
 | @rollup/rollup-win32-ia32-msvc | 4.71.1 | MIT |
 | @rollup/rollup-win32-x64-gnu | 4.71.1 | MIT |
 | @rollup/rollup-win32-x64-msvc | 4.71.1 | MIT |
+| @tweenjs/tween.js | 23.1.3 | MIT |
 | @types/estree | 1.0.11 | MIT |
 | @types/react | 19.3.4 | MIT |
 | @types/react-dom | 19.3.0 | MIT |
+| @types/stats.js | 0.17.4 | MIT |
+| @types/three | 0.188.0 | MIT |
+| @types/webxr | 0.5.24 | MIT |
 | csstype | 3.2.4 | MIT |
 | echarts | 6.1.0 | Apache-2.0 |
 | esbuild | 0.28.2 | MIT |
 | fdir | 6.5.0 | MIT |
+| fflate | 0.8.4 | MIT |
 | fsevents | 2.3.3 | MIT |
+| meshoptimizer | 1.1.1 | MIT |
 | nanoid | 3.3.20 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
@@ -170,6 +177,7 @@ From the packages section of terminal/package-lock.json. Optional platform varia
 | rollup | 4.71.1 | MIT |
 | scheduler | 0.28.0 | MIT |
 | source-map-js | 1.3.0 | BSD-3-Clause |
+| three | 0.188.0 | MIT |
 | tinyglobby | 0.2.17 | MIT |
 | tslib | 2.3.0 | 0BSD |
 | typescript | 5.9.3 | Apache-2.0 |

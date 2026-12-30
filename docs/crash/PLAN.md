@@ -269,3 +269,12 @@ Makers re-quote about every 150 turns, so the terrain may look like extruded str
 
 - 30 December 2026: all four baseline gates passed on seeds 1-30. Over turns 1,701-2,000 the lowest values were 47 levels and 5,031 lots per side. No parameter changed.
 - The opt-in settings are a separate `deep` object beside `design` in the request, not extra fields inside it. The existing tests build `Design` directly, so new fields there would have forced edits to them.
+- Look checkpoint: the thin price line and the sparks sit at exact recorded prices. The soft glow on the canyon floor followed the average last price within ten turns, because the last price bounces between bid and ask. It is light, not data, and part B must label it. A jump between two prints is drawn faintly, because nothing traded in between.
+- Hero screen: the glow now averages last prices within three turns and five ticks of each other, and says so on screen. That keeps it on the exact line during the fall.
+- One camera path serves both arms. It is computed from both arms' prices, so the view never hints at which arm is showing.
+- Bare floor carries one dot per empty price every fourth turn and a line every ten ticks. It is a scale, not depth.
+- Seed 1 has no bids from turn 2,119 to 2,207. The screen says "price stopped: nobody left to buy" only until 2,163. At 2,164 buyers lifted the asks and the price printed higher with the bid side still empty, so from there it says "last trade was a buyer paying the ask".
+- The recovery measure is left off the screen because it is misleading here. See [RESULTS.md](RESULTS.md).
+- Frame times on a MacBook Air M5 at 1470x956 and 2x, pixel ratio capped at 1.5: 16.7 ms median between displayed frames in single and split view, with no late frames. The work per frame is about 6 ms in either view, or about 12 ms when the GPU runs at a low clock. `node crash-perf.mjs` repeats this.
+- Final cut: 1x is 12.5 turns per second, not the 15 planned above. The opening plays makers stay from turn 1,900 to 2,225, then makers gone from 1,970 to 2,230, and lasts about 47 seconds. Closing the card carries on from there. The scale label is a fixed bar in the corner, 100 lots long at the middle of the front edge.
+- The repository keeps three stills: [calm](look/1-calm.webp), [turn 2,100 without makers](look/2-turn-2100-makers-gone.webp) and [split view](look/3-split-turn-2100.webp).

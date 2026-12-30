@@ -6,21 +6,24 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "test": "node calculations.mjs && node verify.mjs && node agents-check.mjs && node crisis-check.mjs",
+    "test": "node calculations.mjs && node verify.mjs && node agents-check.mjs && node crisis-check.mjs && node crash-check.mjs",
     "start": "node launch.mjs",
+    "crash": "npm run build && node crash.mjs",
     "crash:record": "node crash-record.mjs",
     "crash:study": "node crash-study.mjs && python3 ../research/crash.py"
   },
   "dependencies": {
+    "echarts": "^6",
     "react": "^19",
     "react-dom": "^19",
-    "echarts": "^6"
+    "three": "0.188.0"
   },
   "devDependencies": {
-    "vite": "^7",
-    "typescript": "^5.9",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "playwright-core": "^1.56"
+    "@types/three": "0.188.0",
+    "playwright-core": "^1.56",
+    "typescript": "^5.9",
+    "vite": "^7"
   }
 }

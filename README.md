@@ -2,7 +2,35 @@
 
 **A local electronic exchange and market microstructure laboratory**
 
-[Launch](#launch) · [Architecture](#architecture) · [Experiments](#experiments) · [Research data](research/README.md) · [API](gateway/API.md) · [Verification](#verification)
+[CRASH](#crash) · [Launch](#launch) · [Architecture](#architecture) · [Experiments](#experiments) · [Research data](research/README.md) · [API](gateway/API.md) · [Verification](#verification)
+
+## CRASH
+
+**Was it the selling, or the missing buyers?** In this model it took both.
+
+![CRASH at turn 2,100: a full order book on the left, and the same market without its makers on the right](docs/crash/look/3-split-turn-2100.webp)
+
+*Seed 1 at turn 2,100. Both markets get the same forced selling. On the right, 14 of 15 market makers have left. Height is resting lots, blue bids and amber asks, all from the recorded engine run.*
+
+| Mean of 30 seeds | Neither | Selling only | Makers leaving only | Both |
+|---|---:|---:|---:|---:|
+| Maximum price fall | 1.06% | 2.65% | 2.63% | **13.69%** |
+| Forced lots left unfilled | – | 0% | – | **24.53%** |
+| Shock turns with no bids, of 200 | 0 | 0 | 0 | **49.8** |
+
+After the `npm ci` step in [Launch](#launch), run:
+
+```sh
+cd terminal && npm run crash
+```
+
+It replays the recording in your browser, with no gateway or credentials. A 47-second opening shows both markets, then the result. Space plays and pauses, drag orbits and R resets the view.
+
+More stills: [calm](docs/crash/look/1-calm.webp) · [turn 2,100 without makers](docs/crash/look/2-turn-2100-makers-gone.webp)
+
+**Limits.** The makers are made to leave, so this does not show that real makers would. Forced selling is about twice one maker's ladder, so the direction was close to built in. In 25 of 30 seeds the price reached the last remaining bid, so 13.69% is a floor set partly by the ladder's depth. [Results](docs/crash/RESULTS.md) · [Frozen plan](docs/crash/PLAN.md)
+
+## The laboratory
 
 How does a market respond when its liquidity providers leave? EXCHANGE lets you run the same population twice, withdraw quotes in one market and trace the differences from individual fills to portfolio drawdown. The same Rust matching and settlement code processes orders from the terminal, autonomous traders and controlled experiments.
 
