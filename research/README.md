@@ -65,6 +65,10 @@ Compare skew 0 with 3 and 8 ticks per ten excess units, at withdrawal intensitie
 
 Higher skew reduced exposure in these comparisons. All four paired mean maker P&L intervals include zero. At 90% withdrawal and skew 8, mean maker P&L changed by −₹30.02 [−₹213.00, ₹150.91]. A stronger inventory response can cross the spread and pay for immediacy.
 
+## Deep-book crash study
+
+A separate opt-in design with larger balances and a 48-level ALPHA ladder. It does not change the six comparisons above. See the [results](../docs/crash/RESULTS.md) and the [frozen plan](../docs/crash/PLAN.md).
+
 ## Resource profile
 
 [Raw profile](profile.txt) on the local Apple M5, 16 GiB, macOS 27.2.1, Rust 1.100.1 release with overflow checks. Reproduce with the following.

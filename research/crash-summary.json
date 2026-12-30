@@ -1,0 +1,279 @@
+{
+ "commit": "fec2a229dbd88088f9b38ee6b9b0629b9000b292",
+ "seeds": 30,
+ "cases": {
+  "neither": {
+   "drawdown": 1.056597441530336,
+   "shockDrawdown": 0.8499394000507745,
+   "shockBid": 5600.235,
+   "requested": 0.0,
+   "filled": 0.0,
+   "unfilled": null,
+   "noBid": 0.0,
+   "lowest": 493.8333333333333,
+   "edge": 447.0,
+   "edgeReached": 0,
+   "seedsWithNoBidTurns": 0,
+   "recovered": 15
+  },
+  "selling": {
+   "drawdown": 2.6457847820227216,
+   "shockDrawdown": 2.578914546367207,
+   "shockBid": 5375.0925,
+   "requested": 737.6,
+   "filled": 737.6,
+   "unfilled": 0.0,
+   "noBid": 0.0,
+   "lowest": 484.7,
+   "edge": 443.1333333333333,
+   "edgeReached": 0,
+   "seedsWithNoBidTurns": 0,
+   "recovered": 0
+  },
+  "withdrawal": {
+   "drawdown": 2.629400767196762,
+   "shockDrawdown": 2.564507126111757,
+   "shockBid": 365.35499999999996,
+   "requested": 0.0,
+   "filled": 0.0,
+   "unfilled": null,
+   "noBid": 0.0,
+   "lowest": 489.46666666666664,
+   "edge": 445.8666666666667,
+   "edgeReached": 0,
+   "seedsWithNoBidTurns": 0,
+   "recovered": 22
+  },
+  "both": {
+   "drawdown": 13.692759070629364,
+   "shockDrawdown": 13.686118964387665,
+   "shockBid": 167.64433333333332,
+   "requested": 737.6,
+   "filled": 552.8666666666667,
+   "unfilled": 24.529214901333525,
+   "noBid": 49.766666666666666,
+   "lowest": 431.1,
+   "edge": 426.1333333333333,
+   "edgeReached": 25,
+   "seedsWithNoBidTurns": 25,
+   "recovered": 14
+  }
+ },
+ "effects": [
+  {
+   "contrast": "both - selling (makers leaving, given selling)",
+   "outcome": "drawdown",
+   "n": 30,
+   "mean": 11.046974288606641,
+   "median": 9.694423115041857,
+   "sd": 3.89169504287792,
+   "low": 9.725263501453368,
+   "high": 12.43253246481992
+  },
+  {
+   "contrast": "both - selling (makers leaving, given selling)",
+   "outcome": "shockDrawdown",
+   "n": 30,
+   "mean": 11.107204418020457,
+   "median": 9.770039080156321,
+   "sd": 3.853004815708895,
+   "low": 9.802529354136507,
+   "high": 12.507690735195617
+  },
+  {
+   "contrast": "both - selling (makers leaving, given selling)",
+   "outcome": "shockBid",
+   "n": 30,
+   "mean": -5207.448166666667,
+   "median": -5188.2975,
+   "sd": 159.42767009051,
+   "low": -5263.996166666667,
+   "high": -5154.2085
+  },
+  {
+   "contrast": "both - selling (makers leaving, given selling)",
+   "outcome": "noBid",
+   "n": 30,
+   "mean": 49.766666666666666,
+   "median": 38.0,
+   "sd": 40.6877795203775,
+   "low": 35.7,
+   "high": 63.93333333333333
+  },
+  {
+   "contrast": "both - selling (makers leaving, given selling)",
+   "outcome": "unfilled",
+   "n": 30,
+   "mean": 24.529214901333525,
+   "median": 18.220674818840582,
+   "sd": 19.561681586195842,
+   "low": 17.695446929715956,
+   "high": 31.678968625363453
+  },
+  {
+   "contrast": "selling - neither (selling, makers stay)",
+   "outcome": "drawdown",
+   "n": 30,
+   "mean": 1.5891873404923855,
+   "median": 1.6058180618264641,
+   "sd": 0.26323829942210564,
+   "low": 1.4956955111808665,
+   "high": 1.6805273195678114
+  },
+  {
+   "contrast": "selling - neither (selling, makers stay)",
+   "outcome": "shockDrawdown",
+   "n": 30,
+   "mean": 1.7289751463164325,
+   "median": 1.8036072144288577,
+   "sd": 0.25719587158353036,
+   "low": 1.6360074871397179,
+   "high": 1.8149782103160388
+  },
+  {
+   "contrast": "selling - neither (selling, makers stay)",
+   "outcome": "shockBid",
+   "n": 30,
+   "mean": -225.14249999999998,
+   "median": -226.0675000000001,
+   "sd": 34.49546148933319,
+   "low": -237.3399999999999,
+   "high": -213.09466666666665
+  },
+  {
+   "contrast": "selling - neither (selling, makers stay)",
+   "outcome": "noBid",
+   "n": 30,
+   "mean": 0.0,
+   "median": 0.0,
+   "sd": 0.0,
+   "low": 0.0,
+   "high": 0.0
+  },
+  {
+   "contrast": "withdrawal - neither (makers leaving, no selling)",
+   "outcome": "drawdown",
+   "n": 30,
+   "mean": 1.572803325666426,
+   "median": 1.6880283690212847,
+   "sd": 0.7086099825369105,
+   "low": 1.325267764267882,
+   "high": 1.8277933484163411
+  },
+  {
+   "contrast": "withdrawal - neither (makers leaving, no selling)",
+   "outcome": "shockDrawdown",
+   "n": 30,
+   "mean": 1.7145677260609822,
+   "median": 1.7874017715991068,
+   "sd": 0.6632732830322946,
+   "low": 1.4827922676165393,
+   "high": 1.9457734612628788
+  },
+  {
+   "contrast": "withdrawal - neither (makers leaving, no selling)",
+   "outcome": "shockBid",
+   "n": 30,
+   "mean": -5234.88,
+   "median": -5219.5275,
+   "sd": 155.17619165056345,
+   "low": -5291.120833333333,
+   "high": -5181.1241666666665
+  },
+  {
+   "contrast": "withdrawal - neither (makers leaving, no selling)",
+   "outcome": "noBid",
+   "n": 30,
+   "mean": 0.0,
+   "median": 0.0,
+   "sd": 0.0,
+   "low": 0.0,
+   "high": 0.0
+  },
+  {
+   "contrast": "both - withdrawal (selling, makers gone)",
+   "outcome": "drawdown",
+   "n": 30,
+   "mean": 11.063358303432603,
+   "median": 10.124157045774288,
+   "sd": 3.909303921676076,
+   "low": 9.705098686923863,
+   "high": 12.455879735058454
+  },
+  {
+   "contrast": "both - withdrawal (selling, makers gone)",
+   "outcome": "shockDrawdown",
+   "n": 30,
+   "mean": 11.121611838275907,
+   "median": 10.411523350000444,
+   "sd": 3.858156583779434,
+   "low": 9.781307048567452,
+   "high": 12.481719290532284
+  },
+  {
+   "contrast": "both - withdrawal (selling, makers gone)",
+   "outcome": "shockBid",
+   "n": 30,
+   "mean": -197.71066666666667,
+   "median": -182.87,
+   "sd": 61.47184850125234,
+   "low": -219.56199999999998,
+   "high": -176.69266666666667
+  },
+  {
+   "contrast": "both - withdrawal (selling, makers gone)",
+   "outcome": "noBid",
+   "n": 30,
+   "mean": 49.766666666666666,
+   "median": 38.0,
+   "sd": 40.6877795203775,
+   "low": 35.63333333333333,
+   "high": 64.4
+  },
+  {
+   "contrast": "interaction",
+   "outcome": "drawdown",
+   "n": 30,
+   "mean": 9.474170962940216,
+   "median": 8.286874836108536,
+   "sd": 3.987022290529441,
+   "low": 8.128892957983698,
+   "high": 10.912973621735789
+  },
+  {
+   "contrast": "interaction",
+   "outcome": "shockDrawdown",
+   "n": 30,
+   "mean": 9.392636691959474,
+   "median": 8.47363751860431,
+   "sd": 3.9456588425613304,
+   "low": 8.030739481252644,
+   "high": 10.798468239572903
+  },
+  {
+   "contrast": "interaction",
+   "outcome": "shockBid",
+   "n": 30,
+   "mean": 27.431833333333422,
+   "median": 12.707500000000437,
+   "sd": 57.81817473894921,
+   "low": 7.299666666666659,
+   "high": 47.61683333333346
+  },
+  {
+   "contrast": "interaction",
+   "outcome": "noBid",
+   "n": 30,
+   "mean": 49.766666666666666,
+   "median": 38.0,
+   "sd": 40.6877795203775,
+   "low": 35.5,
+   "high": 64.03333333333333
+  }
+ ],
+ "firstSeedRank": {
+  "seed": 1,
+  "effect": 8.5488941146048,
+  "rankFromLargest": 17
+ }
+}
